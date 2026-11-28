@@ -1,0 +1,869 @@
+
+import sqlite3
+import random
+
+from pathlib import Path
+from datetime import date, timedelta
+
+from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+
+from backend.market_prices import update_market_prices
+
+
+# Настройки проекта
+
+app = FastAPI(title="TF2Rewards")
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = BASE_DIR / "frontend"
+DB_PATH = BASE_DIR / "tf2rewards.db"
+
+
+# Подключение к базе данных
+
+def get_db():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+# Создание таблиц и обновление структуры базы данных
+
+def init_db():
+    conn = get_db()
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            telegram_id INTEGER UNIQUE,
+            username TEXT,
+            coins INTEGER DEFAULT 100,
+            xp INTEGER DEFAULT 0,
+            level INTEGER DEFAULT 1,
+            daily_streak INTEGER DEFAULT 0,
+            last_daily_date TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS cases (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE,
+            description TEXT,
+            price INTEGER NOT NULL,
+            tier TEXT NOT NULL
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS case_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL,
+            item_name TEXT NOT NULL,
+            item_type TEXT,
+            item_category TEXT,
+            quality TEXT,
+            price INTEGER DEFAULT 0,
+            drop_chance REAL NOT NULL,
+            image_url TEXT,
+            market_sku TEXT,
+            market_price_metal REAL,
+            market_price_uah REAL,
+            market_price_coins INTEGER,
+            store_price_coins INTEGER,
+            market_source TEXT,
+            price_updated_at TEXT,
+            FOREIGN KEY (case_id) REFERENCES cases(id)
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS inventory (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            item_id INTEGER,
+            item_name TEXT NOT NULL,
+            item_type TEXT,
+            item_category TEXT,
+            quality TEXT,
+            price INTEGER DEFAULT 0,
+            purchased_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            operation TEXT NOT NULL,
+            amount INTEGER NOT NULL,
+            description TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS daily_claims (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            claim_date TEXT NOT NULL,
+            reward INTEGER NOT NULL,
+            UNIQUE(user_id, claim_date)
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS app_settings (
+            setting_name TEXT PRIMARY KEY,
+            setting_value TEXT
+        )
+    """)
+
+    # Добавляем недостающие столбцы в старую базу данных
+
+    columns = {
+        row["name"]
+        for row in conn.execute(
+            "PRAGMA table_info(case_items)"
+        ).fetchall()
+    }
+
+    market_columns = {
+        "market_sku": "TEXT",
+        "market_price_metal": "REAL",
+        "market_price_uah": "REAL",
+        "market_price_coins": "INTEGER",
+        "store_price_coins": "INTEGER",
+        "market_source": "TEXT",
+        "price_updated_at": "TEXT"
+    }
+
+    for column, column_type in market_columns.items():
+        if column not in columns:
+            conn.execute(
+                f"ALTER TABLE case_items "
+                f"ADD COLUMN {column} {column_type}"
+            )
+
+    # Стандартные кейсы добавляются только при отсутствии
+
+    cases = [
+        ("МГЕ братки", "Оружие и предметы для бойцов", 100, "cheap"),
+        ("Главный машинист", "Предметы команды RED", 100, "cheap"),
+        ("Паровозик", "Предметы команды BLU", 100, "cheap"),
+        ("Не роняй мыло", "Редкое и ценное оружие", 200, "medium"),
+        ("Не заходи на сервер в 3:00", "Коллекция косметики", 200, "medium"),
+        ("Последний вагончик", "Предметы в стиле Хэллоуина", 200, "medium"),
+        ("Тик-так", "Боевые предметы и экипировка", 200, "medium"),
+        ("Братский подгон", "Коллекционные предметы", 700, "expensive"),
+        ("Машинист", "Редкие качества предметов", 700, "expensive"),
+        ("Поезд в никуда", "Самые ценные предметы", 2000, "elite")
+    ]
+
+    for case in cases:
+        conn.execute("""
+            INSERT OR IGNORE INTO cases
+            (name, description, price, tier)
+            VALUES (?, ?, ?, ?)
+        """, case)
+
+    conn.commit()
+    conn.close()
+
+
+init_db()
+
+
+# Вспомогательные функции
+
+def get_user(conn, user_id):
+    user = conn.execute(
+        "SELECT * FROM users WHERE id = ?",
+        (user_id,)
+    ).fetchone()
+
+    if user is None:
+        raise HTTPException(404, "Пользователь не найден")
+
+    return user
+
+
+def add_transaction(conn, user_id, operation, amount, description):
+    conn.execute("""
+        INSERT INTO transactions
+        (user_id, operation, amount, description)
+        VALUES (?, ?, ?, ?)
+    """, (user_id, operation, amount, description))
+
+
+# Главная страница
+
+@app.get("/")
+def index():
+    return FileResponse(FRONTEND_DIR / "index.html")
+
+
+app.mount(
+    "/static",
+    StaticFiles(directory=FRONTEND_DIR),
+    name="static"
+)
+
+
+# Проверка сервера
+
+@app.get("/api/status")
+def get_status():
+    return {
+        "status": "ok",
+        "project": "TF2Rewards"
+    }
+
+
+# Обновление рыночных цен
+
+@app.post("/api/market/update")
+def market_update():
+    try:
+        return update_market_prices(DB_PATH)
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=str(error)
+        )
+
+
+# Тестовый вход
+
+@app.get("/api/demo/login")
+def demo_login():
+    conn = get_db()
+
+    try:
+        user = conn.execute("""
+            SELECT * FROM users
+            WHERE username = 'DemoPlayer'
+        """).fetchone()
+
+        if user is None:
+            cursor = conn.execute("""
+                INSERT INTO users (username, coins)
+                VALUES ('DemoPlayer', 100)
+            """)
+
+            user_id = cursor.lastrowid
+            conn.commit()
+        else:
+            user_id = user["id"]
+
+        return {
+            "user_id": user_id,
+            "username": "DemoPlayer"
+        }
+
+    finally:
+        conn.close()
+
+
+# Профиль игрока
+
+@app.get("/api/profile/{user_id}")
+def get_profile(user_id: int):
+    conn = get_db()
+
+    try:
+        user = get_user(conn, user_id)
+
+        inventory = conn.execute("""
+            SELECT
+                COUNT(*) AS total,
+                COALESCE(
+                    SUM(
+                        COALESCE(
+                            case_items.market_price_coins,
+                            inventory.price
+                        )
+                    ),
+                    0
+                ) AS value
+            FROM inventory
+            LEFT JOIN case_items
+                ON case_items.id = inventory.item_id
+            WHERE inventory.user_id = ?
+        """, (user_id,)).fetchone()
+
+        opened = conn.execute("""
+            SELECT COUNT(*) AS total
+            FROM transactions
+            WHERE user_id = ?
+              AND operation = 'case_open'
+        """, (user_id,)).fetchone()["total"]
+
+        return {
+            "id": user["id"],
+            "username": user["username"],
+            "coins": user["coins"],
+            "xp": user["xp"],
+            "level": user["level"],
+            "inventory_count": inventory["total"],
+            "inventory_value": inventory["value"],
+            "opened_cases": opened,
+            "created_at": user["created_at"]
+        }
+
+    finally:
+        conn.close()
+
+
+# Список кейсов
+
+@app.get("/api/cases")
+def get_cases():
+    conn = get_db()
+
+    try:
+        cases = conn.execute("""
+            SELECT * FROM cases
+            ORDER BY id
+        """).fetchall()
+
+        return [dict(case) for case in cases]
+
+    finally:
+        conn.close()
+
+
+# Предметы конкретного кейса
+
+@app.get("/api/cases/{case_id}/items")
+def get_case_items(case_id: int):
+    conn = get_db()
+
+    try:
+        items = conn.execute("""
+            SELECT * FROM case_items
+            WHERE case_id = ?
+        """, (case_id,)).fetchall()
+
+        return [dict(item) for item in items]
+
+    finally:
+        conn.close()
+
+
+# Магазин: список предметов с рыночными ценами
+
+@app.get("/api/shop/items")
+def get_shop_items():
+    conn = get_db()
+
+    try:
+        items = conn.execute("""
+            SELECT
+                id,
+                item_name,
+                item_type,
+                item_category,
+                quality,
+                image_url,
+                market_price_coins,
+                store_price_coins,
+                market_price_uah,
+                market_source,
+                price_updated_at
+            FROM case_items
+            ORDER BY store_price_coins ASC
+        """).fetchall()
+
+        result = []
+
+        for item in items:
+            data = dict(item)
+
+            market_price = data["market_price_coins"]
+
+            if market_price is not None:
+                data["sell_price_coins"] = round(
+                    market_price * 0.95
+                )
+            else:
+                data["sell_price_coins"] = None
+
+            data["available"] = (
+                market_price is not None
+                and data["store_price_coins"] is not None
+                and data["price_updated_at"] is not None
+            )
+
+            result.append(data)
+
+        return result
+
+    finally:
+        conn.close()
+
+
+# Покупка предмета в магазине
+
+@app.post("/api/shop/items/{item_id}/buy/{user_id}")
+def buy_shop_item(item_id: int, user_id: int):
+    conn = get_db()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        user = get_user(conn, user_id)
+
+        item = conn.execute("""
+            SELECT *
+            FROM case_items
+            WHERE id = ?
+        """, (item_id,)).fetchone()
+
+        if item is None:
+            raise HTTPException(
+                404,
+                "Предмет не найден"
+            )
+
+        if (
+            item["market_price_coins"] is None
+            or item["store_price_coins"] is None
+            or item["price_updated_at"] is None
+        ):
+            raise HTTPException(
+                400,
+                "У предмета нет рыночной цены. Покупка невозможна."
+            )
+
+        price = int(item["store_price_coins"])
+
+        if price <= 0:
+            raise HTTPException(
+                400,
+                "Некорректная цена предмета"
+            )
+
+        if user["coins"] < price:
+            raise HTTPException(
+                400,
+                "Недостаточно монет"
+            )
+
+        conn.execute("""
+            UPDATE users
+            SET coins = coins - ?
+            WHERE id = ?
+        """, (price, user_id))
+
+        conn.execute("""
+            INSERT INTO inventory (
+                user_id,
+                item_id,
+                item_name,
+                item_type,
+                item_category,
+                quality,
+                price
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            user_id,
+            item["id"],
+            item["item_name"],
+            item["item_type"],
+            item["item_category"],
+            item["quality"],
+            item["market_price_coins"]
+        ))
+
+        add_transaction(
+            conn,
+            user_id,
+            "shop_purchase",
+            -price,
+            "Покупка: " + item["item_name"]
+        )
+
+        conn.commit()
+
+        return {
+            "success": True,
+            "item": item["item_name"],
+            "spent_coins": price,
+            "balance": user["coins"] - price
+        }
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+
+# Открытие кейса
+
+@app.post("/api/cases/{case_id}/open/{user_id}")
+def open_case(case_id: int, user_id: int):
+    conn = get_db()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        user = get_user(conn, user_id)
+
+        case = conn.execute("""
+            SELECT * FROM cases
+            WHERE id = ?
+        """, (case_id,)).fetchone()
+
+        if case is None:
+            raise HTTPException(
+                404,
+                "Кейс не найден"
+            )
+
+        if user["coins"] < case["price"]:
+            raise HTTPException(
+                400,
+                "Недостаточно монет"
+            )
+
+        items = conn.execute("""
+            SELECT * FROM case_items
+            WHERE case_id = ?
+        """, (case_id,)).fetchall()
+
+        if not items:
+            raise HTTPException(
+                400,
+                "В этом кейсе пока нет предметов"
+            )
+
+        chosen = random.choices(
+            items,
+            weights=[
+                item["drop_chance"]
+                for item in items
+            ],
+            k=1
+        )[0]
+
+        xp_reward = {
+            "cheap": 10,
+            "medium": 20,
+            "expensive": 50,
+            "elite": 100
+        }.get(case["tier"], 10)
+
+        new_coins = user["coins"] - case["price"]
+        new_xp = user["xp"] + xp_reward
+        new_level = user["level"]
+
+        while new_xp >= new_level * 100:
+            new_xp -= new_level * 100
+            new_level += 1
+            new_coins += 50
+
+        conn.execute("""
+            UPDATE users
+            SET coins = ?,
+                xp = ?,
+                level = ?
+            WHERE id = ?
+        """, (
+            new_coins,
+            new_xp,
+            new_level,
+            user_id
+        ))
+
+        conn.execute("""
+            INSERT INTO inventory (
+                user_id,
+                item_id,
+                item_name,
+                item_type,
+                item_category,
+                quality,
+                price
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            user_id,
+            chosen["id"],
+            chosen["item_name"],
+            chosen["item_type"],
+            chosen["item_category"],
+            chosen["quality"],
+            chosen["price"]
+        ))
+
+        add_transaction(
+            conn,
+            user_id,
+            "case_open",
+            -case["price"],
+            "Открытие кейса: " + case["name"]
+        )
+
+        conn.commit()
+
+        return {
+            "success": True,
+            "item": dict(chosen),
+            "coins": new_coins,
+            "xp": new_xp,
+            "level": new_level
+        }
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+
+# Инвентарь
+
+@app.get("/api/inventory/{user_id}")
+def get_inventory(user_id: int):
+    conn = get_db()
+
+    try:
+        get_user(conn, user_id)
+
+        items = conn.execute("""
+            SELECT
+                inventory.*,
+                case_items.market_price_coins,
+                case_items.store_price_coins,
+                case_items.price_updated_at,
+                case_items.market_source
+            FROM inventory
+            LEFT JOIN case_items
+                ON case_items.id = inventory.item_id
+            WHERE inventory.user_id = ?
+            ORDER BY inventory.id DESC
+        """, (user_id,)).fetchall()
+
+        result = []
+
+        for item in items:
+            data = dict(item)
+
+            market_price = data["market_price_coins"]
+
+            if market_price is not None:
+                data["sell_price_coins"] = round(
+                    market_price * 0.95
+                )
+            else:
+                data["sell_price_coins"] = None
+
+            data["price_available"] = (
+                market_price is not None
+                and data["price_updated_at"] is not None
+            )
+
+            result.append(data)
+
+        return result
+
+    finally:
+        conn.close()
+
+
+# Продажа предмета
+
+@app.post("/api/inventory/{item_id}/sell/{user_id}")
+def sell_item(item_id: int, user_id: int):
+    conn = get_db()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        user = get_user(conn, user_id)
+
+        item = conn.execute("""
+            SELECT
+                inventory.*,
+                case_items.market_price_coins,
+                case_items.price_updated_at
+            FROM inventory
+            LEFT JOIN case_items
+                ON case_items.id = inventory.item_id
+            WHERE inventory.id = ?
+              AND inventory.user_id = ?
+        """, (item_id, user_id)).fetchone()
+
+        if item is None:
+            raise HTTPException(
+                404,
+                "Предмет не найден"
+            )
+
+        if (
+            item["market_price_coins"] is None
+            or item["price_updated_at"] is None
+        ):
+            raise HTTPException(
+                400,
+                "Нет рыночной цены. Продажа невозможна."
+            )
+
+        reward = round(
+            item["market_price_coins"] * 0.95
+        )
+
+        if reward <= 0:
+            raise HTTPException(
+                400,
+                "Стоимость предмета слишком мала для продажи"
+            )
+
+        conn.execute("""
+            DELETE FROM inventory
+            WHERE id = ? AND user_id = ?
+        """, (item_id, user_id))
+
+        conn.execute("""
+            UPDATE users
+            SET coins = coins + ?
+            WHERE id = ?
+        """, (reward, user_id))
+
+        add_transaction(
+            conn,
+            user_id,
+            "item_sale",
+            reward,
+            "Продажа: " + item["item_name"]
+        )
+
+        conn.commit()
+
+        return {
+            "success": True,
+            "earned_coins": reward,
+            "balance": user["coins"] + reward
+        }
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+
+# Ежедневный бонус
+
+@app.post("/api/daily/{user_id}")
+def daily_bonus(user_id: int):
+    conn = get_db()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        user = get_user(conn, user_id)
+
+        today = date.today()
+        yesterday = today - timedelta(days=1)
+
+        last_date = user["last_daily_date"]
+
+        if last_date == str(today):
+            raise HTTPException(
+                400,
+                "Сегодня бонус уже получен"
+            )
+
+        if last_date == str(yesterday):
+            streak = min(
+                user["daily_streak"] + 1,
+                7
+            )
+        else:
+            streak = 1
+
+        reward = streak * 10
+
+        conn.execute("""
+            UPDATE users
+            SET coins = coins + ?,
+                daily_streak = ?,
+                last_daily_date = ?
+            WHERE id = ?
+        """, (
+            reward,
+            streak,
+            str(today),
+            user_id
+        ))
+
+        conn.execute("""
+            INSERT INTO daily_claims
+            (user_id, claim_date, reward)
+            VALUES (?, ?, ?)
+        """, (
+            user_id,
+            str(today),
+            reward
+        ))
+
+        add_transaction(
+            conn,
+            user_id,
+            "daily_bonus",
+            reward,
+            "Ежедневный бонус"
+        )
+
+        conn.commit()
+
+        return {
+            "success": True,
+            "reward": reward,
+            "streak": streak,
+            "balance": user["coins"] + reward
+        }
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+
+# История операций
+
+@app.get("/api/transactions/{user_id}")
+def get_transactions(user_id: int):
+    conn = get_db()
+
+    try:
+        get_user(conn, user_id)
+
+        transactions = conn.execute("""
+            SELECT *
+            FROM transactions
+            WHERE user_id = ?
+            ORDER BY id DESC
+            LIMIT 100
+        """, (user_id,)).fetchall()
+
+        return [
+            dict(item)
+            for item in transactions
+        ]
+
+    finally:
+        conn.close()

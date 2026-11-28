@@ -1,0 +1,222 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>TF2Rewards</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <div class="app">
+
+        <!-- Верхняя панель -->
+
+        <header class="header">
+
+            <div class="logo">
+                <span class="logo-icon">⚙</span>
+                <h1>TF2<span>Rewards</span></h1>
+            </div>
+
+            <div class="balance">
+                🪙 <span id="coins">100</span>
+            </div>
+
+        </header>
+
+
+        <!-- Приветствие -->
+
+        <section class="welcome">
+
+            <div class="welcome-content">
+                <span class="welcome-label">TEAM FORTRESS 2</span>
+
+                <h2>Добро пожаловать, боец!</h2>
+
+                <p>
+                    Открывай кейсы, собирай предметы,
+                    участвуй в битвах и пополняй свою коллекцию.
+                </p>
+            </div>
+
+        </section>
+
+
+        <!-- Профиль -->
+
+        <section class="profile section">
+
+            <div class="section-heading">
+                <h2>Мой профиль</h2>
+            </div>
+
+            <div class="profile-grid">
+
+                <div class="profile-card">
+                    <span>Игрок</span>
+                    <strong id="username">Загрузка...</strong>
+                </div>
+
+                <div class="profile-card">
+                    <span>Уровень</span>
+                    <strong id="level">1</strong>
+                </div>
+
+                <div class="profile-card">
+                    <span>Опыт</span>
+                    <strong id="xp">0</strong>
+                </div>
+
+                <div class="profile-card">
+                    <span>Предметы</span>
+                    <strong id="inventory-count">0</strong>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- Ежедневный бонус -->
+
+        <section class="daily section">
+
+            <div class="section-heading">
+                <h2>Ежедневный бонус</h2>
+            </div>
+
+            <div class="daily-content">
+
+                <div>
+                    <h3>Не забывай заходить каждый день!</h3>
+                    <p>Получай до 70 монет за ежедневный вход.</p>
+                </div>
+
+                <button id="daily-button">
+                    Получить бонус
+                </button>
+
+            </div>
+
+            <p id="daily-message"></p>
+
+        </section>
+
+
+        <!-- Кейсы -->
+
+        <section class="cases section">
+
+            <div class="section-heading">
+                <h2>Коллекция кейсов</h2>
+                <span class="section-subtitle">
+                    Выбери свой кейс
+                </span>
+            </div>
+
+            <div id="cases-container" class="cases-container">
+                <p>Загрузка кейсов...</p>
+            </div>
+
+        </section>
+
+<!-- Страница отдельного кейса -->
+<section id="case-page" class="section" style="display: none;">
+
+    <button id="back-to-cases" type="button">
+        ← Назад к кейсам
+    </button>
+
+    <div class="section-heading">
+        <h2 id="selected-case-name">Название кейса</h2>
+        <span class="section-subtitle" id="selected-case-description">
+            Описание кейса
+        </span>
+    </div>
+
+    <!-- Рулетка -->
+    <div class="case-opening">
+        <h3>Открытие кейса</h3>
+
+        <div id="case-roulette">
+            Здесь будет рулетка
+        </div>
+
+        <button id="open-selected-case" type="button">
+            Открыть кейс
+        </button>
+    </div>
+
+    <!-- Содержимое кейса -->
+    <div class="case-content">
+        <h3>Содержимое кейса</h3>
+
+        <div id="case-items-container">
+            <p>Загрузка предметов...</p>
+        </div>
+    </div>
+
+</section>
+
+
+        <!-- Инвентарь -->
+
+        <section class="inventory section">
+
+            <div class="section-heading">
+                <h2>Мой инвентарь</h2>
+            </div>
+
+            <div id="inventory-container" class="inventory-container">
+                <p>Инвентарь загружается...</p>
+            </div>
+
+        </section>
+
+
+        <!-- История -->
+
+        <section class="history section">
+
+            <div class="section-heading">
+                <h2>История операций</h2>
+            </div>
+
+            <div id="history-container">
+                <p>История загружается...</p>
+            </div>
+
+        </section>
+
+
+        <!-- Подвал -->
+
+        <footer class="footer">
+
+            <h2>TF2Rewards</h2>
+
+            <p>
+                Фанатский проект по мотивам Team Fortress 2.
+            </p>
+
+            <p>
+                Предметы пока виртуальные и не находятся в Steam.
+            </p>
+
+            <span>© 2026 TF2Rewards</span>
+
+        </footer>
+
+    </div>
+
+
+    <script src="/static/script.js"></script>
+
+</body>
+</html>

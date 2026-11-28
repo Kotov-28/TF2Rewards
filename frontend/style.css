@@ -1,0 +1,554 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #17191e;
+    color: #f2f2f2;
+    min-height: 100vh;
+}
+
+.app {
+    width: 100%;
+    max-width: 1250px;
+    margin: auto;
+    padding: 20px;
+}
+
+/* Верхняя панель */
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 25px;
+    background: #252a32;
+    border-radius: 12px;
+    border-bottom: 4px solid #b83232;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.logo-icon {
+    font-size: 32px;
+    color: #e34b4b;
+}
+
+.logo h1 {
+    font-size: 27px;
+    color: #e34b4b;
+}
+
+.logo h1 span {
+    color: #4386d8;
+}
+
+.balance {
+    padding: 12px 18px;
+    background: #363d48;
+    border-radius: 8px;
+    color: #ffd45c;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+/* Приветствие */
+
+.welcome {
+    margin-top: 25px;
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    padding: 35px;
+    background: linear-gradient(120deg, #8f2929, #263c68);
+    border-radius: 12px;
+}
+
+.welcome-content {
+    max-width: 650px;
+}
+
+.welcome-label {
+    color: #ffd45c;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 3px;
+}
+
+.welcome h2 {
+    margin: 15px 0;
+    font-size: 32px;
+}
+
+.welcome p {
+    color: #e0e0e0;
+    line-height: 1.6;
+    font-size: 16px;
+}
+
+/* Общие секции */
+
+.section {
+    margin-top: 28px;
+    padding: 25px;
+    background: #252a32;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px #0004;
+}
+
+.section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.section-heading h2 {
+    font-size: 23px;
+}
+
+.section-subtitle {
+    color: #aaa;
+    font-size: 14px;
+}
+
+/* Профиль */
+
+.profile-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 15px;
+}
+
+.profile-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    background: #343b46;
+    border-radius: 9px;
+}
+
+.profile-card span {
+    color: #aaa;
+    font-size: 14px;
+}
+
+.profile-card strong {
+    font-size: 19px;
+    color: #fff;
+}
+
+/* Ежедневный бонус */
+
+.daily-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.daily-content h3 {
+    margin-bottom: 8px;
+}
+
+.daily-content p {
+    color: #aaa;
+}
+
+#daily-message {
+    margin-top: 15px;
+    color: #ffd45c;
+}
+
+/* Кнопки */
+
+button {
+    padding: 13px 18px;
+    border: none;
+    border-radius: 7px;
+    background: #b83232;
+    color: white;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:hover {
+    background: #e34b4b;
+}
+
+button:active {
+    transform: scale(0.97);
+}
+
+#daily-button {
+    background: #28559a;
+    white-space: nowrap;
+}
+
+#daily-button:hover {
+    background: #3674c5;
+}
+
+/* Кейсы */
+
+.cases-container {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.case-card {
+    padding: 23px;
+    text-align: center;
+    background: #303640;
+    border: 2px solid #454d59;
+    border-radius: 12px;
+    transition: 0.25s;
+}
+
+.case-card:hover {
+    transform: translateY(-5px);
+    border-color: #d34242;
+    box-shadow: 0 6px 18px #0006;
+}
+
+.case-icon {
+    width: 140px;
+    height: 140px;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto 15px;
+}
+
+.case-card h3 {
+    margin-bottom: 12px;
+    font-size: 19px;
+}
+
+.case-card p {
+    min-height: 40px;
+    margin-bottom: 15px;
+    color: #aaa;
+    line-height: 1.4;
+}
+
+.case-price {
+    margin-bottom: 15px;
+    color: #ffd45c;
+    font-weight: bold;
+}
+
+.case-card button {
+    width: 100%;
+}
+
+/* Инвентарь */
+
+.inventory-container {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 15px;
+}
+
+.inventory-card {
+    padding: 18px;
+    background: #303640;
+    border: 1px solid #454d59;
+    border-radius: 10px;
+}
+
+.inventory-card h3 {
+    margin-bottom: 12px;
+}
+
+.inventory-card p {
+    margin-bottom: 10px;
+    color: #aaa;
+}
+
+.inventory-card button {
+    width: 100%;
+    margin-top: 8px;
+    background: #286b4b;
+}
+
+.inventory-card button:hover {
+    background: #328b60;
+}
+
+/* История */
+
+#history-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.history-item {
+    padding: 15px;
+    background: #303640;
+    border-left: 4px solid #3674c5;
+    border-radius: 7px;
+}
+
+.history-item p {
+    margin-bottom: 7px;
+    color: #aaa;
+}
+
+/* Подвал */
+
+.footer {
+    margin-top: 35px;
+    padding: 25px;
+    text-align: center;
+    color: #888;
+    line-height: 1.8;
+}
+
+.footer h2 {
+    margin-bottom: 10px;
+    color: #e34b4b;
+}
+
+.footer span {
+    display: block;
+    margin-top: 12px;
+    font-size: 13px;
+}
+
+/* Планшеты */
+
+@media (max-width: 900px) {
+    .cases-container {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .profile-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .inventory-container {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Телефоны */
+
+@media (max-width: 600px) {
+    .app {
+        padding: 12px;
+    }
+
+    .header {
+        padding: 15px;
+    }
+
+    .logo h1 {
+        font-size: 21px;
+    }
+
+    .logo-icon {
+        font-size: 25px;
+    }
+
+    .balance {
+        padding: 9px 12px;
+        font-size: 15px;
+    }
+
+    .welcome {
+        padding: 23px;
+        min-height: 190px;
+    }
+
+    .welcome h2 {
+        font-size: 24px;
+    }
+
+    .section {
+        padding: 18px;
+    }
+
+    .section-heading h2 {
+        font-size: 20px;
+    }
+
+    .daily-content {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cases-container,
+    .profile-grid,
+    .inventory-container {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Страница отдельного кейса */
+
+#case-page {
+    margin-top: 25px;
+}
+
+#back-to-cases {
+    margin-bottom: 20px;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 10px;
+    background: #292d38;
+    color: white;
+    cursor: pointer;
+}
+
+.case-opening {
+    margin-top: 25px;
+    padding: 25px;
+    background: #1b1f2a;
+    border: 1px solid #343a49;
+    border-radius: 16px;
+    text-align: center;
+}
+
+.case-opening h3,
+.case-content h3 {
+    margin-bottom: 20px;
+}
+
+#case-roulette {
+    min-height: 130px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+    padding: 20px;
+    background: #11151e;
+    border: 2px solid #3b4252;
+    border-radius: 12px;
+    color: #aeb8cc;
+}
+
+#open-selected-case {
+    padding: 13px 28px;
+    border: none;
+    border-radius: 10px;
+    background: #e49b32;
+    color: #171717;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+#open-selected-case:hover {
+    background: #ffb94f;
+    transform: translateY(-2px);
+}
+
+/* Содержимое кейса */
+
+.case-content {
+    margin-top: 30px;
+}
+
+#case-items-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 15px;
+}
+
+.case-item-card {
+    padding: 15px;
+    background: #1b1f2a;
+    border: 2px solid #555b68;
+    border-radius: 12px;
+    text-align: center;
+    transition: 0.2s;
+}
+
+.case-item-card:hover {
+    transform: translateY(-4px);
+}
+
+.case-item-card img {
+    width: 100%;
+    height: 115px;
+    object-fit: contain;
+    margin-bottom: 10px;
+}
+
+.case-item-card h4 {
+    margin: 8px 0;
+    color: white;
+}
+
+.case-item-card p {
+    margin: 6px 0;
+    color: #b8c0d0;
+    font-size: 14px;
+}
+
+/* Подсветка редкости */
+
+.quality-обычный,
+.quality-normal {
+    border-color: #929292;
+}
+
+.quality-необычный,
+.quality-unusual {
+    border-color: #4caf50;
+    box-shadow: 0 0 8px #4caf5040;
+}
+
+.quality-редкий,
+.quality-rare {
+    border-color: #3988ff;
+    box-shadow: 0 0 8px #3988ff40;
+}
+
+.quality-эпический,
+.quality-epic {
+    border-color: #a855f7;
+    box-shadow: 0 0 8px #a855f740;
+}
+
+.quality-легендарный,
+.quality-legendary {
+    border-color: #e5a52b;
+    box-shadow: 0 0 10px #e5a52b50;
+}
+
+/* Отображение на телефонах */
+
+@media (max-width: 600px) {
+    #case-items-container {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .case-item-card {
+        padding: 10px;
+    }
+
+    .case-item-card img {
+        height: 90px;
+    }
+
+    .case-opening {
+        padding: 15px;
+    }
+}
