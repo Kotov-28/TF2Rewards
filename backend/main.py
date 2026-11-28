@@ -1,11 +1,16 @@
 
+import os
+import json
+import hmac
+import hashlib
 import sqlite3
 import random
 
 from pathlib import Path
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime, timezone
+from urllib.parse import parse_qsl
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
@@ -20,6 +25,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 DB_PATH = BASE_DIR / "tf2rewards.db"
 
+BOT_TOKEN = os.getenv("BOT_TOKEN")
+ADMIN_SECRET = os.getenv("ADMIN_SECRET")
+
 
 # Подключение к базе данных
 
@@ -29,7 +37,7 @@ def get_db():
     return conn
 
 
-# Создание таблиц и обновление структуры базы данных
+# Создание таблиц и обновление базы данных
 
 def init_db():
     conn = get_db()
@@ -122,8 +130,6 @@ def init_db():
         )
     """)
 
-    # Добавляем недостающие столбцы в старую базу данных
-
     columns = {
         row["name"]
         for row in conn.execute(
@@ -147,8 +153,6 @@ def init_db():
                 f"ALTER TABLE case_items "
                 f"ADD COLUMN {column} {column_type}"
             )
-
-    # Стандартные кейсы добавляются только при отсутствии
 
     cases = [
         ("МГЕ братки", "Оружие и предметы для бойцов", 100, "cheap"),
@@ -175,6 +179,142 @@ def init_db():
 
 
 init_db()
+
+
+# Проверка подлинности данных Telegram
+
+def verify_telegram_data(init_data: str):
+    if not BOT_TOKEN:
+        raise HTTPException(
+            status_code=500,
+            detail="На сервере не настроен BOT_TOKEN"
+        )
+
+    if not init_data:
+        raise HTTPException(
+            status_code=401,
+            detail="Нет данных авторизации Telegram"
+        )
+
+    try:
+        parsed_data = dict(parse_qsl(
+            init_data,
+            keep_blank_values=True
+        ))
+
+        received_hash = parsed_data.pop("hash", None)
+
+        if not received_hash:
+            raise ValueError("Нет подписи Telegram")
+
+        data_check_string = "\n".join(
+            f"{key}={value}"
+            for key, value in sorted(parsed_data.items())
+        )
+
+        secret_key = hmac.new(
+            key=b"WebAppData",
+            msg=BOT_TOKEN.encode(),
+            digestmod=hashlib.sha256
+        ).digest()
+
+        calculated_hash = hmac.new(
+            key=secret_key,
+            msg=data_check_string.encode(),
+            digestmod=hashlib.sha256
+        ).hexdigest()
+
+        if not hmac.compare_digest(
+            calculated_hash,
+            received_hash
+        ):
+            raise ValueError("Неверная подпись Telegram")
+
+        auth_date = int(parsed_data.get("auth_date", "0"))
+
+        current_time = int(
+            datetime.now(timezone.utc).timestamp()
+        )
+
+        # Не принимаем старые данные авторизации
+        if auth_date <= 0 or current_time - auth_date > 86400:
+            raise ValueError("Данные авторизации устарели")
+
+        if auth_date > current_time + 60:
+            raise ValueError("Некорректное время авторизации")
+
+        user_data = json.loads(parsed_data["user"])
+
+        telegram_id = user_data.get("id")
+
+        if not telegram_id:
+            raise ValueError("Не найден Telegram ID")
+
+        return user_data
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        raise HTTPException(
+            status_code=401,
+            detail="Не удалось проверить авторизацию Telegram"
+        )
+
+
+# Получение текущего пользователя
+
+def get_current_user(
+    x_telegram_init_data: str = Header(
+        default="",
+        alias="X-Telegram-Init-Data"
+    )
+):
+    telegram_user = verify_telegram_data(
+        x_telegram_init_data
+    )
+
+    telegram_id = telegram_user["id"]
+
+    username = (
+        telegram_user.get("username")
+        or telegram_user.get("first_name")
+        or "Игрок"
+    )
+
+    conn = get_db()
+
+    try:
+        conn.execute("""
+            INSERT OR IGNORE INTO users
+            (telegram_id, username, coins)
+            VALUES (?, ?, 100)
+        """, (telegram_id, username))
+
+        conn.execute("""
+            UPDATE users
+            SET username = ?
+            WHERE telegram_id = ?
+        """, (username, telegram_id))
+
+        conn.commit()
+
+        user = conn.execute("""
+            SELECT *
+            FROM users
+            WHERE telegram_id = ?
+        """, (telegram_id,)).fetchone()
+
+        if user is None:
+            raise HTTPException(
+                status_code=500,
+                detail="Не удалось создать аккаунт"
+            )
+
+        return dict(user)
+
+    finally:
+        conn.close()
 
 
 # Вспомогательные функции
@@ -223,61 +363,13 @@ def get_status():
     }
 
 
-# Обновление рыночных цен
+# Проверка входа и получение профиля
 
-@app.post("/api/market/update")
-def market_update():
-    try:
-        return update_market_prices(DB_PATH)
-
-    except Exception as error:
-        raise HTTPException(
-            status_code=500,
-            detail=str(error)
-        )
-
-
-# Тестовый вход
-
-@app.get("/api/demo/login")
-def demo_login():
+@app.get("/api/me")
+def get_me(user: dict = Depends(get_current_user)):
     conn = get_db()
 
     try:
-        user = conn.execute("""
-            SELECT * FROM users
-            WHERE username = 'DemoPlayer'
-        """).fetchone()
-
-        if user is None:
-            cursor = conn.execute("""
-                INSERT INTO users (username, coins)
-                VALUES ('DemoPlayer', 100)
-            """)
-
-            user_id = cursor.lastrowid
-            conn.commit()
-        else:
-            user_id = user["id"]
-
-        return {
-            "user_id": user_id,
-            "username": "DemoPlayer"
-        }
-
-    finally:
-        conn.close()
-
-
-# Профиль игрока
-
-@app.get("/api/profile/{user_id}")
-def get_profile(user_id: int):
-    conn = get_db()
-
-    try:
-        user = get_user(conn, user_id)
-
         inventory = conn.execute("""
             SELECT
                 COUNT(*) AS total,
@@ -294,14 +386,14 @@ def get_profile(user_id: int):
             LEFT JOIN case_items
                 ON case_items.id = inventory.item_id
             WHERE inventory.user_id = ?
-        """, (user_id,)).fetchone()
+        """, (user["id"],)).fetchone()
 
         opened = conn.execute("""
             SELECT COUNT(*) AS total
             FROM transactions
             WHERE user_id = ?
               AND operation = 'case_open'
-        """, (user_id,)).fetchone()["total"]
+        """, (user["id"],)).fetchone()["total"]
 
         return {
             "id": user["id"],
@@ -317,6 +409,29 @@ def get_profile(user_id: int):
 
     finally:
         conn.close()
+
+
+# Обновление рыночных цен
+
+@app.post("/api/market/update")
+def market_update(x_admin_secret: str = Header(default="")):
+    if not ADMIN_SECRET or not hmac.compare_digest(
+        x_admin_secret,
+        ADMIN_SECRET
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Доступ запрещён"
+        )
+
+    try:
+        return update_market_prices(DB_PATH)
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка обновления цен"
+        )
 
 
 # Список кейсов
@@ -355,7 +470,7 @@ def get_case_items(case_id: int):
         conn.close()
 
 
-# Магазин: список предметов с рыночными ценами
+# Магазин
 
 @app.get("/api/shop/items")
 def get_shop_items():
@@ -383,15 +498,12 @@ def get_shop_items():
 
         for item in items:
             data = dict(item)
-
             market_price = data["market_price_coins"]
 
-            if market_price is not None:
-                data["sell_price_coins"] = round(
-                    market_price * 0.95
-                )
-            else:
-                data["sell_price_coins"] = None
+            data["sell_price_coins"] = (
+                round(market_price * 0.95)
+                if market_price is not None else None
+            )
 
             data["available"] = (
                 market_price is not None
@@ -407,16 +519,20 @@ def get_shop_items():
         conn.close()
 
 
-# Покупка предмета в магазине
+# Покупка предмета
 
-@app.post("/api/shop/items/{item_id}/buy/{user_id}")
-def buy_shop_item(item_id: int, user_id: int):
+@app.post("/api/shop/items/{item_id}/buy")
+def buy_shop_item(
+    item_id: int,
+    user: dict = Depends(get_current_user)
+):
+    user_id = user["id"]
     conn = get_db()
 
     try:
         conn.execute("BEGIN IMMEDIATE")
 
-        user = get_user(conn, user_id)
+        current_user = get_user(conn, user_id)
 
         item = conn.execute("""
             SELECT *
@@ -425,10 +541,7 @@ def buy_shop_item(item_id: int, user_id: int):
         """, (item_id,)).fetchone()
 
         if item is None:
-            raise HTTPException(
-                404,
-                "Предмет не найден"
-            )
+            raise HTTPException(404, "Предмет не найден")
 
         if (
             item["market_price_coins"] is None
@@ -443,16 +556,10 @@ def buy_shop_item(item_id: int, user_id: int):
         price = int(item["store_price_coins"])
 
         if price <= 0:
-            raise HTTPException(
-                400,
-                "Некорректная цена предмета"
-            )
+            raise HTTPException(400, "Некорректная цена предмета")
 
-        if user["coins"] < price:
-            raise HTTPException(
-                400,
-                "Недостаточно монет"
-            )
+        if current_user["coins"] < price:
+            raise HTTPException(400, "Недостаточно монет")
 
         conn.execute("""
             UPDATE users
@@ -462,13 +569,8 @@ def buy_shop_item(item_id: int, user_id: int):
 
         conn.execute("""
             INSERT INTO inventory (
-                user_id,
-                item_id,
-                item_name,
-                item_type,
-                item_category,
-                quality,
-                price
+                user_id, item_id, item_name, item_type,
+                item_category, quality, price
             )
             VALUES (?, ?, ?, ?, ?, ?, ?)
         """, (
@@ -495,7 +597,7 @@ def buy_shop_item(item_id: int, user_id: int):
             "success": True,
             "item": item["item_name"],
             "spent_coins": price,
-            "balance": user["coins"] - price
+            "balance": current_user["coins"] - price
         }
 
     except Exception:
@@ -508,14 +610,18 @@ def buy_shop_item(item_id: int, user_id: int):
 
 # Открытие кейса
 
-@app.post("/api/cases/{case_id}/open/{user_id}")
-def open_case(case_id: int, user_id: int):
+@app.post("/api/cases/{case_id}/open")
+def open_case(
+    case_id: int,
+    user: dict = Depends(get_current_user)
+):
+    user_id = user["id"]
     conn = get_db()
 
     try:
         conn.execute("BEGIN IMMEDIATE")
 
-        user = get_user(conn, user_id)
+        current_user = get_user(conn, user_id)
 
         case = conn.execute("""
             SELECT * FROM cases
@@ -523,16 +629,10 @@ def open_case(case_id: int, user_id: int):
         """, (case_id,)).fetchone()
 
         if case is None:
-            raise HTTPException(
-                404,
-                "Кейс не найден"
-            )
+            raise HTTPException(404, "Кейс не найден")
 
-        if user["coins"] < case["price"]:
-            raise HTTPException(
-                400,
-                "Недостаточно монет"
-            )
+        if current_user["coins"] < case["price"]:
+            raise HTTPException(400, "Недостаточно монет")
 
         items = conn.execute("""
             SELECT * FROM case_items
@@ -547,10 +647,7 @@ def open_case(case_id: int, user_id: int):
 
         chosen = random.choices(
             items,
-            weights=[
-                item["drop_chance"]
-                for item in items
-            ],
+            weights=[item["drop_chance"] for item in items],
             k=1
         )[0]
 
@@ -561,9 +658,9 @@ def open_case(case_id: int, user_id: int):
             "elite": 100
         }.get(case["tier"], 10)
 
-        new_coins = user["coins"] - case["price"]
-        new_xp = user["xp"] + xp_reward
-        new_level = user["level"]
+        new_coins = current_user["coins"] - case["price"]
+        new_xp = current_user["xp"] + xp_reward
+        new_level = current_user["level"]
 
         while new_xp >= new_level * 100:
             new_xp -= new_level * 100
@@ -572,26 +669,14 @@ def open_case(case_id: int, user_id: int):
 
         conn.execute("""
             UPDATE users
-            SET coins = ?,
-                xp = ?,
-                level = ?
+            SET coins = ?, xp = ?, level = ?
             WHERE id = ?
-        """, (
-            new_coins,
-            new_xp,
-            new_level,
-            user_id
-        ))
+        """, (new_coins, new_xp, new_level, user_id))
 
         conn.execute("""
             INSERT INTO inventory (
-                user_id,
-                item_id,
-                item_name,
-                item_type,
-                item_category,
-                quality,
-                price
+                user_id, item_id, item_name, item_type,
+                item_category, quality, price
             )
             VALUES (?, ?, ?, ?, ?, ?, ?)
         """, (
@@ -632,13 +717,12 @@ def open_case(case_id: int, user_id: int):
 
 # Инвентарь
 
-@app.get("/api/inventory/{user_id}")
-def get_inventory(user_id: int):
+@app.get("/api/inventory")
+def get_inventory(user: dict = Depends(get_current_user)):
+    user_id = user["id"]
     conn = get_db()
 
     try:
-        get_user(conn, user_id)
-
         items = conn.execute("""
             SELECT
                 inventory.*,
@@ -657,15 +741,12 @@ def get_inventory(user_id: int):
 
         for item in items:
             data = dict(item)
-
             market_price = data["market_price_coins"]
 
-            if market_price is not None:
-                data["sell_price_coins"] = round(
-                    market_price * 0.95
-                )
-            else:
-                data["sell_price_coins"] = None
+            data["sell_price_coins"] = (
+                round(market_price * 0.95)
+                if market_price is not None else None
+            )
 
             data["price_available"] = (
                 market_price is not None
@@ -682,14 +763,18 @@ def get_inventory(user_id: int):
 
 # Продажа предмета
 
-@app.post("/api/inventory/{item_id}/sell/{user_id}")
-def sell_item(item_id: int, user_id: int):
+@app.post("/api/inventory/{item_id}/sell")
+def sell_item(
+    item_id: int,
+    user: dict = Depends(get_current_user)
+):
+    user_id = user["id"]
     conn = get_db()
 
     try:
         conn.execute("BEGIN IMMEDIATE")
 
-        user = get_user(conn, user_id)
+        current_user = get_user(conn, user_id)
 
         item = conn.execute("""
             SELECT
@@ -704,10 +789,7 @@ def sell_item(item_id: int, user_id: int):
         """, (item_id, user_id)).fetchone()
 
         if item is None:
-            raise HTTPException(
-                404,
-                "Предмет не найден"
-            )
+            raise HTTPException(404, "Предмет не найден")
 
         if (
             item["market_price_coins"] is None
@@ -718,9 +800,7 @@ def sell_item(item_id: int, user_id: int):
                 "Нет рыночной цены. Продажа невозможна."
             )
 
-        reward = round(
-            item["market_price_coins"] * 0.95
-        )
+        reward = round(item["market_price_coins"] * 0.95)
 
         if reward <= 0:
             raise HTTPException(
@@ -752,7 +832,7 @@ def sell_item(item_id: int, user_id: int):
         return {
             "success": True,
             "earned_coins": reward,
-            "balance": user["coins"] + reward
+            "balance": current_user["coins"] + reward
         }
 
     except Exception:
@@ -765,19 +845,19 @@ def sell_item(item_id: int, user_id: int):
 
 # Ежедневный бонус
 
-@app.post("/api/daily/{user_id}")
-def daily_bonus(user_id: int):
+@app.post("/api/daily")
+def daily_bonus(user: dict = Depends(get_current_user)):
+    user_id = user["id"]
     conn = get_db()
 
     try:
         conn.execute("BEGIN IMMEDIATE")
 
-        user = get_user(conn, user_id)
+        current_user = get_user(conn, user_id)
 
         today = date.today()
         yesterday = today - timedelta(days=1)
-
-        last_date = user["last_daily_date"]
+        last_date = current_user["last_daily_date"]
 
         if last_date == str(today):
             raise HTTPException(
@@ -786,10 +866,7 @@ def daily_bonus(user_id: int):
             )
 
         if last_date == str(yesterday):
-            streak = min(
-                user["daily_streak"] + 1,
-                7
-            )
+            streak = min(current_user["daily_streak"] + 1, 7)
         else:
             streak = 1
 
@@ -801,22 +878,13 @@ def daily_bonus(user_id: int):
                 daily_streak = ?,
                 last_daily_date = ?
             WHERE id = ?
-        """, (
-            reward,
-            streak,
-            str(today),
-            user_id
-        ))
+        """, (reward, streak, str(today), user_id))
 
         conn.execute("""
             INSERT INTO daily_claims
             (user_id, claim_date, reward)
             VALUES (?, ?, ?)
-        """, (
-            user_id,
-            str(today),
-            reward
-        ))
+        """, (user_id, str(today), reward))
 
         add_transaction(
             conn,
@@ -832,7 +900,7 @@ def daily_bonus(user_id: int):
             "success": True,
             "reward": reward,
             "streak": streak,
-            "balance": user["coins"] + reward
+            "balance": current_user["coins"] + reward
         }
 
     except Exception:
@@ -845,13 +913,12 @@ def daily_bonus(user_id: int):
 
 # История операций
 
-@app.get("/api/transactions/{user_id}")
-def get_transactions(user_id: int):
+@app.get("/api/transactions")
+def get_transactions(user: dict = Depends(get_current_user)):
+    user_id = user["id"]
     conn = get_db()
 
     try:
-        get_user(conn, user_id)
-
         transactions = conn.execute("""
             SELECT *
             FROM transactions
@@ -860,10 +927,7 @@ def get_transactions(user_id: int):
             LIMIT 100
         """, (user_id,)).fetchall()
 
-        return [
-            dict(item)
-            for item in transactions
-        ]
+        return [dict(item) for item in transactions]
 
     finally:
         conn.close()
