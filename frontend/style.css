@@ -552,3 +552,110 @@ button:active {
         padding: 15px;
     }
 }
+
+/* Админ-панель */
+
+.admin-search {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.admin-search input,
+#admin-coins-amount,
+#admin-ban-reason {
+    min-width: 0;
+    padding: 13px;
+    background: #1b1f2a;
+    border: 1px solid #454d59;
+    border-radius: 7px;
+    color: white;
+    font-size: 15px;
+}
+
+.admin-search input {
+    flex: 1;
+}
+
+#admin-players-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#admin-players-container button {
+    width: 100%;
+    text-align: left;
+    background: #303640;
+    border: 1px solid #454d59;
+}
+
+#admin-players-container button:hover {
+    background: #3d4654;
+    border-color: #4386d8;
+}
+
+#admin-player-details {
+    margin-top: 22px;
+    padding: 20px;
+    background: #1b1f2a;
+    border: 1px solid #454d59;
+    border-radius: 10px;
+}
+
+#admin-player-details h3 {
+    margin-bottom: 15px;
+    color: #ffd45c;
+}
+
+#admin-player-details p {
+    margin-bottom: 12px;
+    color: #ccc;
+}
+
+#admin-coins-amount,
+#admin-ban-reason {
+    width: 100%;
+    margin: 10px 0;
+}
+
+#admin-player-details button {
+    margin: 5px 5px 5px 0;
+}
+
+#admin-remove-coins {
+    background: #a52e2e;
+}
+
+#admin-set-coins {
+    background: #28559a;
+}
+
+#admin-ban-button {
+    background: #a52e2e;
+}
+
+#admin-unban-button {
+    background: #286b4b;
+}
+
+#admin-message {
+    margin-top: 15px;
+    color: #ffd45c;
+    line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+    .admin-search {
+        flex-direction: column;
+    }
+
+    .admin-search button {
+        width: 100%;
+    }
+
+    #admin-player-details button {
+        width: 100%;
+        margin: 5px 0;
+    }
+}
