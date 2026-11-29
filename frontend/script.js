@@ -2,7 +2,7 @@
 let telegramApp = null;
 let userId = null;
 let selectedCase = null;
-
+let adminSelectedPlayer = null;
 
 // Запуск приложения
 
@@ -18,6 +18,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     telegramApp.expand();
 
     await login();
+        setupAdminPanel();
 
     document.getElementById("daily-button").addEventListener(
         "click",
@@ -35,6 +36,205 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     };
 });
+
+// Настройка админ-панели
+
+function setupAdminPanel() {
+    const searchButton = document.getElementById("admin-search-button");
+
+    if (!searchButton) return;
+
+    searchButton.addEventListener("click", searchAdminPlayers);
+
+    document.getElementById("admin-search-input")
+        .addEventListener("keydown", event => {
+            if (event.key === "Enter") {
+                searchAdminPlayers();
+            }
+        });
+
+    document.getElementById("admin-add-coins").onclick =
+        () => manageAdminCoins("add");
+
+    document.getElementById("admin-remove-coins").onclick =
+        () => manageAdminCoins("remove");
+
+    document.getElementById("admin-set-coins").onclick =
+        () => manageAdminCoins("set");
+
+    document.getElementById("admin-ban-button").onclick =
+        () => manageAdminBan(true);
+
+    document.getElementById("admin-unban-button").onclick =
+        () => manageAdminBan(false);
+}
+
+
+// Поиск игроков
+
+async function searchAdminPlayers() {
+    const query = document.getElementById("admin-search-input").value.trim();
+    const container = document.getElementById("admin-players-container");
+
+    if (!query) {
+        container.textContent = "Введите Telegram ID или username.";
+        return;
+    }
+
+    container.textContent = "Поиск...";
+
+    try {
+        const data = await apiRequest(
+            "/api/admin/players?q=" + encodeURIComponent(query)
+        );
+
+        container.innerHTML = "";
+
+        if (!data.players || data.players.length === 0) {
+            container.textContent = "Игроки не найдены.";
+            return;
+        }
+
+        data.players.forEach(player => {
+            const button = document.createElement("button");
+
+            button.type = "button";
+            button.textContent =
+                `${player.username || "Игрок"} | ID: ${player.id} | ${player.coins} монет`;
+
+            button.addEventListener("click", () => {
+                selectAdminPlayer(player);
+            });
+
+            container.appendChild(button);
+        });
+
+    } catch (error) {
+        container.textContent = error.message;
+    }
+}
+
+
+// Выбор игрока
+
+function selectAdminPlayer(player) {
+    adminSelectedPlayer = player;
+
+    document.getElementById("admin-player-details").style.display = "block";
+
+    document.getElementById("admin-player-name").textContent =
+        player.username || "Игрок";
+
+    document.getElementById("admin-player-id").textContent =
+        player.id;
+
+    document.getElementById("admin-player-coins").textContent =
+        player.coins;
+
+    document.getElementById("admin-player-status").textContent =
+        player.is_banned ? "Заблокирован" : "Активен";
+
+    document.getElementById("admin-message").textContent = "";
+}
+
+
+// Управление монетами
+
+async function manageAdminCoins(action) {
+    if (!adminSelectedPlayer) {
+        alert("Сначала выберите игрока.");
+        return;
+    }
+
+    const amount = Number(
+        document.getElementById("admin-coins-amount").value
+    );
+
+    if (!Number.isSafeInteger(amount) || amount < 0) {
+        alert("Введите корректное количество монет.");
+        return;
+    }
+
+    if (action !== "set" && amount === 0) {
+        alert("Количество монет должно быть больше нуля.");
+        return;
+    }
+
+    try {
+        const data = await apiRequest("/api/admin/coins", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                user_id: adminSelectedPlayer.id,
+                amount: amount,
+                action: action
+            })
+        });
+
+        adminSelectedPlayer.coins = data.new_balance;
+
+        document.getElementById("admin-player-coins").textContent =
+            data.new_balance;
+
+        document.getElementById("admin-message").textContent =
+            `Баланс изменён: ${data.old_balance} → ${data.new_balance}`;
+
+        await searchAdminPlayers();
+
+    } catch (error) {
+        document.getElementById("admin-message").textContent =
+            error.message;
+    }
+}
+
+
+// Блокировка и разблокировка
+
+async function manageAdminBan(banned) {
+    if (!adminSelectedPlayer) {
+        alert("Сначала выберите игрока.");
+        return;
+    }
+
+    const reason = document.getElementById("admin-ban-reason").value.trim();
+
+    if (banned && !confirm("Заблокировать этого игрока?")) {
+        return;
+    }
+
+    if (!banned && !confirm("Разблокировать этого игрока?")) {
+        return;
+    }
+
+    try {
+        const data = await apiRequest("/api/admin/ban", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                user_id: adminSelectedPlayer.id,
+                banned: banned,
+                reason: reason
+            })
+        });
+
+        adminSelectedPlayer.is_banned = banned;
+
+        document.getElementById("admin-player-status").textContent =
+            banned ? "Заблокирован" : "Активен";
+
+        document.getElementById("admin-message").textContent =
+            data.message;
+
+    } catch (error) {
+        document.getElementById("admin-message").textContent =
+            error.message;
+    }
+}
+
 
 
 // Общая функция запросов к серверу
@@ -84,6 +284,12 @@ async function login() {
         }
 
         const user = await apiRequest("/api/me");
+        // Показываем админ-панель только администратору
+const adminPanel = document.getElementById("admin-panel");
+
+if (adminPanel) {
+    adminPanel.style.display = user.is_admin ? "block" : "none";
+}
 
         userId = user.id;
 
