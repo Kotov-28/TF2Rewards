@@ -27,7 +27,63 @@ DB_PATH = BASE_DIR / "tf2rewards.db"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 ADMIN_SECRET = os.getenv("ADMIN_SECRET")
+ADMIN_ID = os.getenv("ADMIN_ID")
 
+# Проверка прав администратора
+
+def require_admin(
+    user: dict = Depends(get_current_user)
+):
+    if not ADMIN_ID:
+        raise HTTPException(
+            status_code=403,
+            detail="Администратор не настроен"
+        )
+
+    if str(user.get("telegram_id")) != str(ADMIN_ID):
+        raise HTTPException(
+            status_code=403,
+            detail="Недостаточно прав"
+        )
+
+    return user
+
+    # Админ-панель: поиск игроков
+
+@app.get("/api/admin/players")
+def admin_players(
+    q: str = "",
+    admin: dict = Depends(require_admin)
+):
+    conn = get_db()
+
+    try:
+        search = f"%{q.strip()}%"
+
+        players = conn.execute("""
+            SELECT
+                id,
+                telegram_id,
+                username,
+                coins,
+                level,
+                xp,
+                created_at,
+                is_banned
+            FROM users
+            WHERE username LIKE ?
+               OR CAST(telegram_id AS TEXT) LIKE ?
+            ORDER BY id DESC
+            LIMIT 50
+        """, (search, search)).fetchall()
+
+        return {
+            "success": True,
+            "players": [dict(player) for player in players]
+        }
+
+    finally:
+        conn.close()
 
 # Подключение к базе данных
 
@@ -43,7 +99,7 @@ def init_db():
     conn = get_db()
 
     conn.execute("""
-        CREATE TABLE IF NOT EXISTS users (
+         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             telegram_id INTEGER UNIQUE,
             username TEXT,
@@ -55,6 +111,38 @@ def init_db():
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
     """)
+
+
+
+
+    # Поля для системы банов
+    user_columns = {
+        row["name"]
+        for row in conn.execute(
+            "PRAGMA table_info(users)"
+        ).fetchall()
+    }
+
+    if "is_banned" not in user_columns:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN is_banned INTEGER DEFAULT 0"
+        )
+
+    if "ban_reason" not in user_columns:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN ban_reason TEXT"
+        )
+
+    if "banned_at" not in user_columns:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN banned_at TEXT"
+        )
+
+    if "banned_by" not in user_columns:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN banned_by INTEGER"
+        )
+
 
     conn.execute("""
         CREATE TABLE IF NOT EXISTS cases (
@@ -311,10 +399,113 @@ def get_current_user(
                 detail="Не удалось создать аккаунт"
             )
 
+        # Проверка блокировки игрока
+        if user["is_banned"]:
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "message": "Ваш аккаунт заблокирован",
+                    "reason": user["ban_reason"] or "Причина не указана"
+                }
+            )
+
         return dict(user)
 
     finally:
         conn.close()
+
+
+# Админ-панель: управление балансом игроков
+
+@app.post("/api/admin/coins")
+def admin_manage_coins(
+    data: dict,
+    admin: dict = Depends(require_admin)
+):
+    user_id = data.get("user_id")
+    amount = data.get("amount")
+    action = data.get("action")
+
+    if not isinstance(user_id, int) or user_id <= 0:
+        raise HTTPException(400, "Неверный ID игрока")
+
+    if not isinstance(amount, int) or isinstance(amount, bool) or amount < 0:
+        raise HTTPException(400, "Неверное количество монет")
+
+    if action not in ("add", "remove", "set"):
+        raise HTTPException(400, "Неизвестное действие")
+
+    if action != "set" and amount == 0:
+        raise HTTPException(400, "Количество монет должно быть больше нуля")
+
+    conn = get_db()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        player = conn.execute(
+            "SELECT * FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+
+        if player is None:
+            raise HTTPException(404, "Игрок не найден")
+
+        old_balance = player["coins"]
+
+        if action == "add":
+            new_balance = old_balance + amount
+            description = "Администратор выдал монеты"
+
+        elif action == "remove":
+            if old_balance < amount:
+                raise HTTPException(
+                    400,
+                    "У игрока недостаточно монет"
+                )
+
+            new_balance = old_balance - amount
+            description = "Администратор забрал монеты"
+
+        else:
+            new_balance = amount
+            description = "Администратор установил баланс"
+
+        difference = new_balance - old_balance
+
+        conn.execute(
+            "UPDATE users SET coins = ? WHERE id = ?",
+            (new_balance, user_id)
+        )
+
+        conn.execute("""
+            INSERT INTO transactions
+            (user_id, operation, amount, description)
+            VALUES (?, ?, ?, ?)
+        """, (
+            user_id,
+            "admin_" + action,
+            difference,
+            f"{description}. Администратор Telegram ID: {admin['telegram_id']}. "
+            f"Баланс: {old_balance} → {new_balance}"
+        ))
+
+        conn.commit()
+
+        return {
+            "success": True,
+            "old_balance": old_balance,
+            "new_balance": new_balance,
+            "changed": difference
+        }
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
 
 
 # Вспомогательные функции
@@ -404,7 +595,8 @@ def get_me(user: dict = Depends(get_current_user)):
             "inventory_count": inventory["total"],
             "inventory_value": inventory["value"],
             "opened_cases": opened,
-            "created_at": user["created_at"]
+            "created_at": user["created_at"],
+            "is_admin": str(user["telegram_id"]) == str(ADMIN_ID)
         }
 
     finally:
@@ -928,6 +1120,82 @@ def get_transactions(user: dict = Depends(get_current_user)):
         """, (user_id,)).fetchall()
 
         return [dict(item) for item in transactions]
+
+    finally:
+        conn.close()
+
+
+# Админ-панель: блокировка и разблокировка игроков
+
+@app.post("/api/admin/ban")
+def admin_set_ban(
+    data: dict,
+    admin: dict = Depends(require_admin)
+):
+    user_id = data.get("user_id")
+    banned = data.get("banned")
+    reason = data.get("reason", "")
+
+    if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
+        raise HTTPException(400, "Неверный ID игрока")
+
+    if not isinstance(banned, bool):
+        raise HTTPException(400, "Укажите статус блокировки")
+
+    if not isinstance(reason, str):
+        raise HTTPException(400, "Неверная причина блокировки")
+
+    reason = reason.strip()
+
+    if len(reason) > 300:
+        raise HTTPException(400, "Причина слишком длинная")
+
+    conn = get_db()
+
+    try:
+        player = conn.execute(
+            "SELECT * FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+
+        if player is None:
+            raise HTTPException(404, "Игрок не найден")
+
+        if str(player["telegram_id"]) == str(ADMIN_ID):
+            raise HTTPException(403, "Нельзя заблокировать администратора")
+
+        if banned:
+            conn.execute("""
+                UPDATE users
+                SET is_banned = 1,
+                    ban_reason = ?,
+                    banned_at = CURRENT_TIMESTAMP,
+                    banned_by = ?
+                WHERE id = ?
+            """, (reason or "Причина не указана", admin["telegram_id"], user_id))
+
+            message = "Игрок заблокирован"
+
+        else:
+            conn.execute("""
+                UPDATE users
+                SET is_banned = 0,
+                    ban_reason = NULL,
+                    banned_at = NULL,
+                    banned_by = NULL
+                WHERE id = ?
+            """, (user_id,))
+
+            message = "Игрок разблокирован"
+
+        conn.commit()
+
+        return {
+            "success": True,
+            "message": message,
+            "user_id": user_id,
+            "is_banned": banned
+        }
 
     finally:
         conn.close()
