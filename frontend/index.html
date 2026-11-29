@@ -179,6 +179,81 @@
 
         </section>
 
+                <!-- Админ-панель -->
+
+        <section id="admin-panel" class="section" style="display: none;">
+
+            <div class="section-heading">
+                <h2>⚙ Админ-панель</h2>
+                <span class="section-subtitle">
+                    Управление игроками
+                </span>
+            </div>
+
+            <div class="admin-search">
+                <input
+                    type="text"
+                    id="admin-search-input"
+                    placeholder="Telegram ID или username"
+                >
+
+                <button id="admin-search-button" type="button">
+                    Найти игрока
+                </button>
+            </div>
+
+            <div id="admin-players-container">
+                <p>Введите данные игрока для поиска.</p>
+            </div>
+
+            <div id="admin-player-details" style="display: none;">
+
+                <h3 id="admin-player-name">Игрок</h3>
+
+                <p>ID: <span id="admin-player-id"></span></p>
+                <p>Баланс: <span id="admin-player-coins"></span> монет</p>
+                <p>Статус: <span id="admin-player-status"></span></p>
+
+                <input
+                    type="number"
+                    id="admin-coins-amount"
+                    min="0"
+                    placeholder="Количество монет"
+                >
+
+                <button id="admin-add-coins" type="button">
+                    Выдать монеты
+                </button>
+
+                <button id="admin-remove-coins" type="button">
+                    Забрать монеты
+                </button>
+
+                <button id="admin-set-coins" type="button">
+                    Установить баланс
+                </button>
+
+                <input
+                    type="text"
+                    id="admin-ban-reason"
+                    maxlength="300"
+                    placeholder="Причина блокировки"
+                >
+
+                <button id="admin-ban-button" type="button">
+                    Заблокировать
+                </button>
+
+                <button id="admin-unban-button" type="button">
+                    Разблокировать
+                </button>
+
+                <p id="admin-message"></p>
+
+            </div>
+
+        </section>
+
 
         <!-- История -->
 
@@ -195,28 +270,28 @@
         </section>
 
 
-        <!-- Подвал -->
+            <!-- Подвал -->
 
-        <footer class="footer">
+            <footer class="footer">
 
-            <h2>TF2Rewards</h2>
+                <h2>TF2Rewards</h2>
 
-            <p>
-                Фанатский проект по мотивам Team Fortress 2.
-            </p>
+                <p>
+                    Фанатский проект по мотивам Team Fortress 2.
+                </p>
 
-            <p>
-                Предметы пока виртуальные и не находятся в Steam.
-            </p>
+                <p>
+                    Предметы пока виртуальные и не находятся в Steam.
+                </p>
 
-            <span>© 2026 TF2Rewards</span>
+                <span>© 2026 TF2Rewards</span>
 
-        </footer>
+            </footer>
 
-    </div>
+        </div>
 
 
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+        <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
     if (!window.Telegram || !window.Telegram.WebApp) {
         console.error("Telegram WebApp API не загрузился");
@@ -226,5 +301,5 @@
 </script>
 <script src="/static/script.js"></script>
 
-</body>
-</html>
+    </body>
+    </html>
