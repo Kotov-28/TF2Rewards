@@ -29,61 +29,6 @@ BOT_TOKEN = os.getenv("BOT_TOKEN")
 ADMIN_SECRET = os.getenv("ADMIN_SECRET")
 ADMIN_ID = os.getenv("ADMIN_ID")
 
-# Проверка прав администратора
-
-def require_admin(
-    user: dict = Depends(get_current_user)
-):
-    if not ADMIN_ID:
-        raise HTTPException(
-            status_code=403,
-            detail="Администратор не настроен"
-        )
-
-    if str(user.get("telegram_id")) != str(ADMIN_ID):
-        raise HTTPException(
-            status_code=403,
-            detail="Недостаточно прав"
-        )
-
-    return user
-
-    # Админ-панель: поиск игроков
-
-@app.get("/api/admin/players")
-def admin_players(
-    q: str = "",
-    admin: dict = Depends(require_admin)
-):
-    conn = get_db()
-
-    try:
-        search = f"%{q.strip()}%"
-
-        players = conn.execute("""
-            SELECT
-                id,
-                telegram_id,
-                username,
-                coins,
-                level,
-                xp,
-                created_at,
-                is_banned
-            FROM users
-            WHERE username LIKE ?
-               OR CAST(telegram_id AS TEXT) LIKE ?
-            ORDER BY id DESC
-            LIMIT 50
-        """, (search, search)).fetchall()
-
-        return {
-            "success": True,
-            "players": [dict(player) for player in players]
-        }
-
-    finally:
-        conn.close()
 
 # Подключение к базе данных
 
@@ -98,172 +43,176 @@ def get_db():
 def init_db():
     conn = get_db()
 
-    conn.execute("""
-         CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            telegram_id INTEGER UNIQUE,
-            username TEXT,
-            coins INTEGER DEFAULT 100,
-            xp INTEGER DEFAULT 0,
-            level INTEGER DEFAULT 1,
-            daily_streak INTEGER DEFAULT 0,
-            last_daily_date TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+    try:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                telegram_id INTEGER UNIQUE,
+                username TEXT,
+                coins INTEGER DEFAULT 100,
+                xp INTEGER DEFAULT 0,
+                level INTEGER DEFAULT 1,
+                daily_streak INTEGER DEFAULT 0,
+                last_daily_date TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
+        # Поля для системы банов
 
+        user_columns = {
+            row["name"]
+            for row in conn.execute(
+                "PRAGMA table_info(users)"
+            ).fetchall()
+        }
 
-
-    # Поля для системы банов
-    user_columns = {
-        row["name"]
-        for row in conn.execute(
-            "PRAGMA table_info(users)"
-        ).fetchall()
-    }
-
-    if "is_banned" not in user_columns:
-        conn.execute(
-            "ALTER TABLE users ADD COLUMN is_banned INTEGER DEFAULT 0"
-        )
-
-    if "ban_reason" not in user_columns:
-        conn.execute(
-            "ALTER TABLE users ADD COLUMN ban_reason TEXT"
-        )
-
-    if "banned_at" not in user_columns:
-        conn.execute(
-            "ALTER TABLE users ADD COLUMN banned_at TEXT"
-        )
-
-    if "banned_by" not in user_columns:
-        conn.execute(
-            "ALTER TABLE users ADD COLUMN banned_by INTEGER"
-        )
-
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS cases (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL UNIQUE,
-            description TEXT,
-            price INTEGER NOT NULL,
-            tier TEXT NOT NULL
-        )
-    """)
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS case_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            case_id INTEGER NOT NULL,
-            item_name TEXT NOT NULL,
-            item_type TEXT,
-            item_category TEXT,
-            quality TEXT,
-            price INTEGER DEFAULT 0,
-            drop_chance REAL NOT NULL,
-            image_url TEXT,
-            market_sku TEXT,
-            market_price_metal REAL,
-            market_price_uah REAL,
-            market_price_coins INTEGER,
-            store_price_coins INTEGER,
-            market_source TEXT,
-            price_updated_at TEXT,
-            FOREIGN KEY (case_id) REFERENCES cases(id)
-        )
-    """)
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS inventory (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            item_id INTEGER,
-            item_name TEXT NOT NULL,
-            item_type TEXT,
-            item_category TEXT,
-            quality TEXT,
-            price INTEGER DEFAULT 0,
-            purchased_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            operation TEXT NOT NULL,
-            amount INTEGER NOT NULL,
-            description TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS daily_claims (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            claim_date TEXT NOT NULL,
-            reward INTEGER NOT NULL,
-            UNIQUE(user_id, claim_date)
-        )
-    """)
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS app_settings (
-            setting_name TEXT PRIMARY KEY,
-            setting_value TEXT
-        )
-    """)
-
-    columns = {
-        row["name"]
-        for row in conn.execute(
-            "PRAGMA table_info(case_items)"
-        ).fetchall()
-    }
-
-    market_columns = {
-        "market_sku": "TEXT",
-        "market_price_metal": "REAL",
-        "market_price_uah": "REAL",
-        "market_price_coins": "INTEGER",
-        "store_price_coins": "INTEGER",
-        "market_source": "TEXT",
-        "price_updated_at": "TEXT"
-    }
-
-    for column, column_type in market_columns.items():
-        if column not in columns:
+        if "is_banned" not in user_columns:
             conn.execute(
-                f"ALTER TABLE case_items "
-                f"ADD COLUMN {column} {column_type}"
+                "ALTER TABLE users ADD COLUMN is_banned INTEGER DEFAULT 0"
             )
 
-    cases = [
-        ("МГЕ братки", "Оружие и предметы для бойцов", 100, "cheap"),
-        ("Главный машинист", "Предметы команды RED", 100, "cheap"),
-        ("Паровозик", "Предметы команды BLU", 100, "cheap"),
-        ("Не роняй мыло", "Редкое и ценное оружие", 200, "medium"),
-        ("Не заходи на сервер в 3:00", "Коллекция косметики", 200, "medium"),
-        ("Последний вагончик", "Предметы в стиле Хэллоуина", 200, "medium"),
-        ("Тик-так", "Боевые предметы и экипировка", 200, "medium"),
-        ("Братский подгон", "Коллекционные предметы", 700, "expensive"),
-        ("Машинист", "Редкие качества предметов", 700, "expensive"),
-        ("Поезд в никуда", "Самые ценные предметы", 2000, "elite")
-    ]
+        if "ban_reason" not in user_columns:
+            conn.execute(
+                "ALTER TABLE users ADD COLUMN ban_reason TEXT"
+            )
 
-    for case in cases:
+        if "banned_at" not in user_columns:
+            conn.execute(
+                "ALTER TABLE users ADD COLUMN banned_at TEXT"
+            )
+
+        if "banned_by" not in user_columns:
+            conn.execute(
+                "ALTER TABLE users ADD COLUMN banned_by INTEGER"
+            )
+
         conn.execute("""
-            INSERT OR IGNORE INTO cases
-            (name, description, price, tier)
-            VALUES (?, ?, ?, ?)
-        """, case)
+            CREATE TABLE IF NOT EXISTS cases (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                description TEXT,
+                price INTEGER NOT NULL,
+                tier TEXT NOT NULL
+            )
+        """)
 
-    conn.commit()
-    conn.close()
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS case_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                case_id INTEGER NOT NULL,
+                item_name TEXT NOT NULL,
+                item_type TEXT,
+                item_category TEXT,
+                quality TEXT,
+                price INTEGER DEFAULT 0,
+                drop_chance REAL NOT NULL,
+                image_url TEXT,
+                market_sku TEXT,
+                market_price_metal REAL,
+                market_price_uah REAL,
+                market_price_coins INTEGER,
+                store_price_coins INTEGER,
+                market_source TEXT,
+                price_updated_at TEXT,
+                FOREIGN KEY (case_id) REFERENCES cases(id)
+            )
+        """)
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS inventory (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                item_id INTEGER,
+                item_name TEXT NOT NULL,
+                item_type TEXT,
+                item_category TEXT,
+                quality TEXT,
+                price INTEGER DEFAULT 0,
+                purchased_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                operation TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                description TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS daily_claims (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                claim_date TEXT NOT NULL,
+                reward INTEGER NOT NULL,
+                UNIQUE(user_id, claim_date)
+            )
+        """)
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS app_settings (
+                setting_name TEXT PRIMARY KEY,
+                setting_value TEXT
+            )
+        """)
+
+        # Проверяем и добавляем рыночные поля
+
+        columns = {
+            row["name"]
+            for row in conn.execute(
+                "PRAGMA table_info(case_items)"
+            ).fetchall()
+        }
+
+        market_columns = {
+            "market_sku": "TEXT",
+            "market_price_metal": "REAL",
+            "market_price_uah": "REAL",
+            "market_price_coins": "INTEGER",
+            "store_price_coins": "INTEGER",
+            "market_source": "TEXT",
+            "price_updated_at": "TEXT"
+        }
+
+        for column, column_type in market_columns.items():
+            if column not in columns:
+                conn.execute(
+                    f"ALTER TABLE case_items "
+                    f"ADD COLUMN {column} {column_type}"
+                )
+
+        # Начальные кейсы
+
+        cases = [
+            ("МГЕ братки", "Оружие и предметы для бойцов", 100, "cheap"),
+            ("Главный машинист", "Предметы команды RED", 100, "cheap"),
+            ("Паровозик", "Предметы команды BLU", 100, "cheap"),
+            ("Не роняй мыло", "Редкое и ценное оружие", 200, "medium"),
+            ("Не заходи на сервер в 3:00", "Коллекция косметики", 200, "medium"),
+            ("Последний вагончик", "Предметы в стиле Хэллоуина", 200, "medium"),
+            ("Тик-так", "Боевые предметы и экипировка", 200, "medium"),
+            ("Братский подгон", "Коллекционные предметы", 700, "expensive"),
+            ("Машинист", "Редкие качества предметов", 700, "expensive"),
+            ("Поезд в никуда", "Самые ценные предметы", 2000, "elite")
+        ]
+
+        for case in cases:
+            conn.execute("""
+                INSERT OR IGNORE INTO cases
+                (name, description, price, tier)
+                VALUES (?, ?, ?, ?)
+            """, case)
+
+        conn.commit()
+
+    finally:
+        conn.close()
 
 
 init_db()
@@ -324,7 +273,6 @@ def verify_telegram_data(init_data: str):
             datetime.now(timezone.utc).timestamp()
         )
 
-        # Не принимаем старые данные авторизации
         if auth_date <= 0 or current_time - auth_date > 86400:
             raise ValueError("Данные авторизации устарели")
 
@@ -399,7 +347,6 @@ def get_current_user(
                 detail="Не удалось создать аккаунт"
             )
 
-        # Проверка блокировки игрока
         if user["is_banned"]:
             raise HTTPException(
                 status_code=403,
@@ -410,6 +357,64 @@ def get_current_user(
             )
 
         return dict(user)
+
+    finally:
+        conn.close()
+
+
+# Проверка прав администратора
+
+def require_admin(
+    user: dict = Depends(get_current_user)
+):
+    if not ADMIN_ID:
+        raise HTTPException(
+            status_code=403,
+            detail="Администратор не настроен"
+        )
+
+    if str(user.get("telegram_id")) != str(ADMIN_ID):
+        raise HTTPException(
+            status_code=403,
+            detail="Недостаточно прав"
+        )
+
+    return user
+
+
+# Админ-панель: поиск игроков
+
+@app.get("/api/admin/players")
+def admin_players(
+    q: str = "",
+    admin: dict = Depends(require_admin)
+):
+    conn = get_db()
+
+    try:
+        search = f"%{q.strip()}%"
+
+        players = conn.execute("""
+            SELECT
+                id,
+                telegram_id,
+                username,
+                coins,
+                level,
+                xp,
+                created_at,
+                is_banned
+            FROM users
+            WHERE username LIKE ?
+               OR CAST(telegram_id AS TEXT) LIKE ?
+            ORDER BY id DESC
+            LIMIT 50
+        """, (search, search)).fetchall()
+
+        return {
+            "success": True,
+            "players": [dict(player) for player in players]
+        }
 
     finally:
         conn.close()
@@ -426,7 +431,7 @@ def admin_manage_coins(
     amount = data.get("amount")
     action = data.get("action")
 
-    if not isinstance(user_id, int) or user_id <= 0:
+    if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
         raise HTTPException(400, "Неверный ID игрока")
 
     if not isinstance(amount, int) or isinstance(amount, bool) or amount < 0:
@@ -505,7 +510,6 @@ def admin_manage_coins(
 
     finally:
         conn.close()
-
 
 
 # Вспомогательные функции
@@ -619,7 +623,7 @@ def market_update(x_admin_secret: str = Header(default="")):
     try:
         return update_market_prices(DB_PATH)
 
-    except Exception as error:
+    except Exception:
         raise HTTPException(
             status_code=500,
             detail="Ошибка обновления цен"
@@ -1162,7 +1166,10 @@ def admin_set_ban(
             raise HTTPException(404, "Игрок не найден")
 
         if str(player["telegram_id"]) == str(ADMIN_ID):
-            raise HTTPException(403, "Нельзя заблокировать администратора")
+            raise HTTPException(
+                403,
+                "Нельзя заблокировать администратора"
+            )
 
         if banned:
             conn.execute("""
@@ -1172,7 +1179,11 @@ def admin_set_ban(
                     banned_at = CURRENT_TIMESTAMP,
                     banned_by = ?
                 WHERE id = ?
-            """, (reason or "Причина не указана", admin["telegram_id"], user_id))
+            """, (
+                reason or "Причина не указана",
+                admin["telegram_id"],
+                user_id
+            ))
 
             message = "Игрок заблокирован"
 
