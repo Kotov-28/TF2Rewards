@@ -161,6 +161,41 @@ def get_bulk_prices(skus):
     return result
 
 
+def get_item_image_url(sku):
+    """Получает ссылку на изображение предмета."""
+
+    if not sku:
+        return None
+
+    url = (
+        "https://sku.pricedb.io/api/sku/"
+        + urllib.parse.quote(str(sku), safe=";")
+        + "/image"
+    )
+
+    try:
+        request = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "TF2Rewards/1.0"
+            }
+        )
+
+        with urllib.request.urlopen(
+            request,
+            timeout=30
+        ) as response:
+            image_url = response.geturl()
+
+        if image_url.startswith("http://"):
+            image_url = "https://" + image_url[7:]
+
+        return image_url
+
+    except Exception:
+        return None
+
+
 def get_sell_metal(item_data, key_metal):
     """Переводит цену продажи предмета в металл."""
 
@@ -189,7 +224,8 @@ def prepare_database(conn):
         "market_price_coins": "INTEGER",
         "store_price_coins": "INTEGER",
         "market_source": "TEXT",
-        "price_updated_at": "TEXT"
+        "price_updated_at": "TEXT",
+        "image_url": "TEXT"
     }
 
     for column, column_type in required_columns.items():
@@ -240,7 +276,7 @@ def get_average_price(conn, item_id):
 
 
 def update_market_prices(db_path):
-    """Обновляет рыночные цены предметов TF2."""
+    """Обновляет рыночные цены и изображения предметов TF2."""
 
     conn = sqlite3.connect(db_path)
 
@@ -252,7 +288,6 @@ def update_market_prices(db_path):
             FROM case_items
         """).fetchall()
 
-        catalog = None
         missing_skus = []
 
         for item_id, item_name, market_sku in items:
@@ -284,6 +319,26 @@ def update_market_prices(db_path):
             WHERE market_sku IS NOT NULL
               AND market_sku != ''
         """).fetchall()
+
+        # Получаем ссылки на изображения
+
+        images_updated = 0
+
+        for item_id, item_name, sku in items:
+            image_url = get_item_image_url(sku)
+
+            if image_url:
+                conn.execute("""
+                    UPDATE case_items
+                    SET image_url = ?
+                    WHERE id = ?
+                """, (image_url, item_id))
+
+                images_updated += 1
+
+        conn.commit()
+
+        # Получаем цены
 
         key_price_uah = get_steam_key_price()
 
@@ -323,6 +378,7 @@ def update_market_prices(db_path):
 
         updated = 0
         not_found = []
+
         now = datetime.now(timezone.utc).isoformat()
 
         for item_id, item_name, sku in items:
@@ -407,6 +463,7 @@ def update_market_prices(db_path):
         return {
             "success": True,
             "updated": updated,
+            "images_updated": images_updated,
             "not_found": len(not_found),
             "not_found_items": not_found,
             "key_price_uah": round(key_price_uah, 2),
