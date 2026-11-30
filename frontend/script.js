@@ -3,6 +3,10 @@ let telegramApp = null;
 let userId = null;
 let selectedCase = null;
 let adminSelectedPlayer = null;
+let upgradeInventory = [];
+let upgradeTargets = [];
+let selectedUpgradeItem = null;
+let selectedUpgradeTarget = null;
 
 // Запуск приложения
 
@@ -19,6 +23,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     await login();
     setupAdminPanel();
+    setupUpgrade();
 
     document.getElementById("daily-button").addEventListener(
         "click",
