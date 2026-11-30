@@ -10,16 +10,15 @@ body {
     background: #17191e;
     color: #f2f2f2;
     min-height: 100vh;
+    padding-bottom: 90px;
 }
 
 .app {
     width: 100%;
     max-width: 1250px;
     margin: auto;
-    padding: 20px;
+    padding: 20px 20px 25px;
 }
-
-/* Верхняя панель */
 
 .header {
     display: flex;
@@ -60,8 +59,6 @@ body {
     font-weight: bold;
 }
 
-/* Приветствие */
-
 .welcome {
     margin-top: 25px;
     min-height: 220px;
@@ -94,8 +91,6 @@ body {
     font-size: 16px;
 }
 
-/* Общие секции */
-
 .section {
     margin-top: 28px;
     padding: 25px;
@@ -122,8 +117,6 @@ body {
     font-size: 14px;
 }
 
-/* Профиль */
-
 .profile-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -149,8 +142,6 @@ body {
     color: #fff;
 }
 
-/* Ежедневный бонус */
-
 .daily-content {
     display: flex;
     justify-content: space-between;
@@ -170,8 +161,6 @@ body {
     margin-top: 15px;
     color: #ffd45c;
 }
-
-/* Кнопки */
 
 button {
     padding: 13px 18px;
@@ -193,6 +182,11 @@ button:active {
     transform: scale(0.97);
 }
 
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 #daily-button {
     background: #28559a;
     white-space: nowrap;
@@ -201,8 +195,6 @@ button:active {
 #daily-button:hover {
     background: #3674c5;
 }
-
-/* Кейсы */
 
 .cases-container {
     display: grid;
@@ -255,8 +247,6 @@ button:active {
     width: 100%;
 }
 
-/* Инвентарь */
-
 .inventory-container {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -264,19 +254,37 @@ button:active {
 }
 
 .inventory-card {
-    padding: 18px;
-    background: #303640;
-    border: 1px solid #454d59;
-    border-radius: 10px;
+    overflow: hidden;
+    padding: 15px;
+    border-radius: 14px;
+    background: #202633;
+    border: 1px solid #343e50;
+    transition: transform 0.2s, border-color 0.2s;
+}
+
+.inventory-card:hover {
+    transform: translateY(-3px);
+    border-color: #e0a82e;
 }
 
 .inventory-card h3 {
-    margin-bottom: 12px;
+    margin: 5px 0 12px;
+    color: #fff;
 }
 
 .inventory-card p {
     margin-bottom: 10px;
-    color: #aaa;
+    color: #b9c2d0;
+}
+
+.inventory-item-image {
+    display: block;
+    width: 100%;
+    height: 150px;
+    object-fit: contain;
+    margin: 0 auto 12px;
+    border-radius: 10px;
+    background: #171b24;
 }
 
 .inventory-card button {
@@ -288,8 +296,6 @@ button:active {
 .inventory-card button:hover {
     background: #328b60;
 }
-
-/* История */
 
 #history-container {
     display: flex;
@@ -308,8 +314,6 @@ button:active {
     margin-bottom: 7px;
     color: #aaa;
 }
-
-/* Подвал */
 
 .footer {
     margin-top: 35px;
@@ -330,76 +334,7 @@ button:active {
     font-size: 13px;
 }
 
-/* Планшеты */
-
-@media (max-width: 900px) {
-    .cases-container {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .profile-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .inventory-container {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-/* Телефоны */
-
-@media (max-width: 600px) {
-    .app {
-        padding: 12px;
-    }
-
-    .header {
-        padding: 15px;
-    }
-
-    .logo h1 {
-        font-size: 21px;
-    }
-
-    .logo-icon {
-        font-size: 25px;
-    }
-
-    .balance {
-        padding: 9px 12px;
-        font-size: 15px;
-    }
-
-    .welcome {
-        padding: 23px;
-        min-height: 190px;
-    }
-
-    .welcome h2 {
-        font-size: 24px;
-    }
-
-    .section {
-        padding: 18px;
-    }
-
-    .section-heading h2 {
-        font-size: 20px;
-    }
-
-    .daily-content {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .cases-container,
-    .profile-grid,
-    .inventory-container {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* Страница отдельного кейса */
+/* Страница кейса */
 
 #case-page {
     margin-top: 25px;
@@ -408,11 +343,7 @@ button:active {
 #back-to-cases {
     margin-bottom: 20px;
     padding: 10px 18px;
-    border: none;
-    border-radius: 10px;
     background: #292d38;
-    color: white;
-    cursor: pointer;
 }
 
 .case-opening {
@@ -429,8 +360,6 @@ button:active {
     margin-bottom: 20px;
 }
 
-/* Окно рулетки */
-
 #case-roulette {
     position: relative;
     display: block;
@@ -443,8 +372,6 @@ button:active {
     border-radius: 12px;
     color: #aeb8cc;
 }
-
-/* Центральный указатель */
 
 #case-roulette::before {
     content: "";
@@ -460,8 +387,6 @@ button:active {
     pointer-events: none;
 }
 
-/* Лента предметов */
-
 .roulette-track {
     position: relative;
     display: flex;
@@ -472,8 +397,6 @@ button:active {
     padding: 0 12px;
     will-change: transform;
 }
-
-/* Карточка рулетки */
 
 .roulette-card {
     flex: 0 0 148px;
@@ -490,16 +413,12 @@ button:active {
     overflow: hidden;
 }
 
-/* Изображение предмета */
-
 .roulette-card img {
     width: 100%;
     height: 95px;
     object-fit: contain;
     margin-bottom: 8px;
 }
-
-/* Название предмета */
 
 .roulette-card h4 {
     width: 100%;
@@ -509,15 +428,11 @@ button:active {
     overflow-wrap: anywhere;
 }
 
-/* Качество предмета */
-
 .roulette-card p {
     margin-top: 6px;
     color: #b8c0d0;
     font-size: 12px;
 }
-
-/* Выигрышный предмет */
 
 .roulette-winner {
     border-color: #ffd45c !important;
@@ -525,30 +440,16 @@ button:active {
     background: #45402c;
 }
 
-/* Кнопка открытия */
-
 #open-selected-case {
     padding: 13px 28px;
-    border: none;
-    border-radius: 10px;
     background: #e49b32;
     color: #171717;
-    font-weight: bold;
-    cursor: pointer;
-    transition: 0.2s;
 }
 
 #open-selected-case:hover {
     background: #ffb94f;
     transform: translateY(-2px);
 }
-
-#open-selected-case:disabled {
-    opacity: 0.6;
-    cursor: wait;
-}
-
-/* Содержимое кейса */
 
 .case-content {
     margin-top: 30px;
@@ -591,8 +492,6 @@ button:active {
     font-size: 14px;
 }
 
-/* Подсветка редкости */
-
 .quality-обычный,
 .quality-normal {
     border-color: #929292;
@@ -620,44 +519,6 @@ button:active {
 .quality-legendary {
     border-color: #e5a52b;
     box-shadow: 0 0 10px #e5a52b50;
-}
-
-/* Отображение на телефонах */
-
-@media (max-width: 600px) {
-    #case-items-container {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-    }
-
-    .case-item-card {
-        padding: 10px;
-    }
-
-    .case-item-card img {
-        height: 90px;
-    }
-
-    .case-opening {
-        padding: 15px;
-    }
-
-    #case-roulette {
-        min-height: 205px;
-    }
-
-    .roulette-track {
-        height: 165px;
-    }
-
-    .roulette-card {
-        flex-basis: 135px;
-        height: 155px;
-    }
-
-    .roulette-card img {
-        height: 80px;
-    }
 }
 
 /* Админ-панель */
@@ -730,16 +591,13 @@ button:active {
     margin: 5px 5px 5px 0;
 }
 
-#admin-remove-coins {
+#admin-remove-coins,
+#admin-ban-button {
     background: #a52e2e;
 }
 
 #admin-set-coins {
     background: #28559a;
-}
-
-#admin-ban-button {
-    background: #a52e2e;
 }
 
 #admin-unban-button {
@@ -752,129 +610,7 @@ button:active {
     line-height: 1.5;
 }
 
-@media (max-width: 600px) {
-    .admin-search {
-        flex-direction: column;
-    }
-
-    .admin-search button {
-        width: 100%;
-    }
-
-    #admin-player-details button {
-        width: 100%;
-        margin: 5px 0;
-    }
-}
-
-/* Изображения предметов в инвентаре */
-
-.inventory-item-image {
-    display: block;
-    width: 100%;
-    height: 150px;
-    object-fit: contain;
-    margin: 0 auto 12px;
-    border-radius: 10px;
-    background: #171b24;
-}
-
-.inventory-card {
-    overflow: hidden;
-    padding: 15px;
-    border-radius: 14px;
-    background: #202633;
-    border: 1px solid #343e50;
-    transition: transform 0.2s, border-color 0.2s;
-}
-
-.inventory-card:hover {
-    transform: translateY(-3px);
-    border-color: #e0a82e;
-}
-
-.inventory-card h3 {
-    margin-top: 5px;
-    color: #ffffff;
-}
-
-.inventory-card p {
-    color: #b9c2d0;
-}
-
-/* Нижняя навигация */
-
-body {
-    padding-bottom: 90px;
-}
-
-/* Скрываем неактивные страницы */
-.nav-part:not(.nav-active) {
-    display: none;
-}
-
-/* Панель навигации */
-.bottom-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1000;
-
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 4px;
-
-    padding: 10px 5px;
-    padding-bottom: calc(10px + env(safe-area-inset-bottom));
-
-    background: #202633;
-    border-top: 1px solid #3b4658;
-    box-shadow: 0 -4px 15px #0006;
-}
-
-/* Кнопки панели */
-.bottom-nav .nav-button {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-
-    min-width: 0;
-    padding: 7px 2px;
-
-    background: transparent;
-    color: #929cac;
-    border-radius: 8px;
-
-    font-size: 11px;
-    font-weight: normal;
-}
-
-/* Иконки */
-.bottom-nav .nav-icon {
-    font-size: 21px;
-    line-height: 1;
-}
-
-/* Активная вкладка */
-.bottom-nav .nav-button.active {
-    background: #343d4d;
-    color: #ffd45c;
-}
-
-/* Эффект при наведении */
-.bottom-nav .nav-button:hover {
-    background: #303a4b;
-    color: #ffffff;
-}
-
-/* Отступ для содержимого приложения */
-.app {
-    padding-bottom: 25px;
-}
-/* Апгрейд предметов */
+/* Апгрейд */
 
 #upgrade-panel {
     margin-top: 20px;
@@ -907,7 +643,7 @@ body {
     gap: 8px;
     padding: 12px;
     min-width: 0;
-    color: #ffffff;
+    color: #fff;
     background: #20242d;
     border: 2px solid #343a46;
     border-radius: 12px;
@@ -923,13 +659,7 @@ body {
 .upgrade-item-card.selected {
     border-color: #f0b83d;
     background: #34301f;
-    box-shadow: 0 0 12px rgba(240, 184, 61, 0.3);
-}
-
-.upgrade-item-card:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-    transform: none;
+    box-shadow: 0 0 12px #f0b83d4d;
 }
 
 .upgrade-item-card img {
@@ -952,7 +682,7 @@ body {
 
 .upgrade-result {
     margin-top: 25px;
-    padding: 20px;
+    padding: 25px 20px;
     text-align: center;
     background: #20242d;
     border: 1px solid #454b58;
@@ -966,16 +696,128 @@ body {
     font-size: 32px;
 }
 
+#upgrade-description {
+    color: #b9bdc7;
+    line-height: 1.5;
+}
+
+/* Круговая рулетка */
+
+.upgrade-wheel-container {
+    position: relative;
+    width: min(310px, 75vw);
+    aspect-ratio: 1;
+    margin: 35px auto 25px;
+}
+
+.upgrade-wheel {
+    --chance: 0deg;
+
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 8px solid #454b58;
+    background: conic-gradient(
+        from 0deg,
+        #239b62 0deg var(--chance),
+        #a52e38 var(--chance) 360deg
+    );
+    box-shadow:
+        0 0 0 5px #17191e,
+        0 0 25px #0009,
+        inset 0 0 20px #0006;
+    transform: rotate(0deg);
+    will-change: transform;
+}
+
+.upgrade-wheel::before {
+    content: "";
+    position: absolute;
+    inset: 12px;
+    border: 2px solid #ffffff55;
+    border-radius: 50%;
+}
+
+.wheel-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 2;
+    width: 76px;
+    height: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+    border: 5px solid #d6a83e;
+    border-radius: 50%;
+    background: #252a32;
+    box-shadow: 0 0 15px #0009;
+}
+
+.wheel-center span {
+    color: #ffd45c;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.upgrade-pointer {
+    position: absolute;
+    z-index: 5;
+    top: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 17px solid transparent;
+    border-right: 17px solid transparent;
+    border-top: 35px solid #ffd45c;
+    filter: drop-shadow(0 3px 4px #0009);
+}
+
+.wheel-legend {
+    display: flex;
+    justify-content: center;
+    gap: 25px;
+    margin: 5px 0 20px;
+    color: #c6cbd4;
+    font-size: 13px;
+}
+
+.wheel-legend span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.wheel-legend i {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+
+.legend-win {
+    background: #239b62;
+}
+
+.legend-lose {
+    background: #a52e38;
+}
+
 #upgrade-start-button {
     width: 100%;
-    margin-top: 15px;
+    margin-top: 10px;
     padding: 14px;
     color: #171717;
     font-weight: bold;
     background: #f0b83d;
-    border: none;
     border-radius: 10px;
-    cursor: pointer;
+}
+
+#upgrade-start-button:hover:not(:disabled) {
+    background: #ffd45c;
 }
 
 #upgrade-start-button:disabled {
@@ -984,6 +826,188 @@ body {
 }
 
 #upgrade-message {
+    min-height: 24px;
     margin-top: 15px;
     font-weight: bold;
+    line-height: 1.5;
+}
+
+#upgrade-message.success {
+    color: #4bd68a;
+}
+
+#upgrade-message.failure {
+    color: #ff6969;
+}
+
+/* Нижняя навигация */
+
+.nav-part:not(.nav-active) {
+    display: none;
+}
+
+.bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1000;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    padding: 10px 5px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    background: #202633;
+    border-top: 1px solid #3b4658;
+    box-shadow: 0 -4px 15px #0006;
+}
+
+.bottom-nav .nav-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 7px 2px;
+    background: transparent;
+    color: #929cac;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: normal;
+}
+
+.bottom-nav .nav-icon {
+    font-size: 21px;
+    line-height: 1;
+}
+
+.bottom-nav .nav-button.active {
+    background: #343d4d;
+    color: #ffd45c;
+}
+
+.bottom-nav .nav-button:hover {
+    background: #303a4b;
+    color: #fff;
+}
+
+/* Адаптация */
+
+@media (max-width: 900px) {
+    .cases-container {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .profile-grid,
+    .inventory-container {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .app {
+        padding: 12px 12px 25px;
+    }
+
+    .header {
+        padding: 15px;
+    }
+
+    .logo h1 {
+        font-size: 21px;
+    }
+
+    .logo-icon {
+        font-size: 25px;
+    }
+
+    .balance {
+        padding: 9px 12px;
+        font-size: 15px;
+    }
+
+    .welcome {
+        padding: 23px;
+        min-height: 190px;
+    }
+
+    .welcome h2 {
+        font-size: 24px;
+    }
+
+    .section {
+        padding: 18px;
+    }
+
+    .section-heading h2 {
+        font-size: 20px;
+    }
+
+    .daily-content {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cases-container,
+    .profile-grid,
+    .inventory-container {
+        grid-template-columns: 1fr;
+    }
+
+    #case-items-container {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .case-item-card {
+        padding: 10px;
+    }
+
+    .case-item-card img {
+        height: 90px;
+    }
+
+    .case-opening {
+        padding: 15px;
+    }
+
+    #case-roulette {
+        min-height: 205px;
+    }
+
+    .roulette-track {
+        height: 165px;
+    }
+
+    .roulette-card {
+        flex-basis: 135px;
+        height: 155px;
+    }
+
+    .roulette-card img {
+        height: 80px;
+    }
+
+    .admin-search {
+        flex-direction: column;
+    }
+
+    .admin-search button {
+        width: 100%;
+    }
+
+    #admin-player-details button {
+        width: 100%;
+        margin: 5px 0;
+    }
+
+    .upgrade-wheel-container {
+        width: min(270px, 72vw);
+    }
+
+    .wheel-center {
+        width: 65px;
+        height: 65px;
+    }
 }
