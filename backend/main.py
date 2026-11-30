@@ -1,5 +1,5 @@
-
 import os
+import asyncio
 import json
 import hmac
 import hashlib
@@ -13,6 +13,17 @@ from urllib.parse import parse_qsl
 from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+
+from aiogram import Bot, Dispatcher, F
+from aiogram.filters import Command
+from aiogram.types import (
+    Message,
+    CallbackQuery,
+    ReplyKeyboardMarkup,
+    KeyboardButton,
+    InlineKeyboardMarkup,
+    InlineKeyboardButton
+)
 
 from backend.market_prices import update_market_prices
 
@@ -406,7 +417,7 @@ def admin_players(
                 is_banned
             FROM users
             WHERE username LIKE ?
-               OR CAST(telegram_id AS TEXT) LIKE ?
+            OR CAST(telegram_id AS TEXT) LIKE ?
             ORDER BY id DESC
             LIMIT 50
         """, (search, search)).fetchall()
@@ -587,7 +598,7 @@ def get_me(user: dict = Depends(get_current_user)):
             SELECT COUNT(*) AS total
             FROM transactions
             WHERE user_id = ?
-              AND operation = 'case_open'
+            AND operation = 'case_open'
         """, (user["id"],)).fetchone()["total"]
 
         return {
@@ -981,7 +992,7 @@ def sell_item(
             LEFT JOIN case_items
                 ON case_items.id = inventory.item_id
             WHERE inventory.id = ?
-              AND inventory.user_id = ?
+            AND inventory.user_id = ?
         """, (item_id, user_id)).fetchone()
 
         if item is None:
@@ -1210,3 +1221,292 @@ def admin_set_ban(
 
     finally:
         conn.close()
+
+
+# Telegram bot: admin chat menu
+
+dp = Dispatcher()
+bot = None
+bot_polling_task = None
+
+
+def is_telegram_admin(telegram_id):
+    return bool(ADMIN_ID) and str(telegram_id) == str(ADMIN_ID)
+
+
+def admin_chat_keyboard():
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text="⚙ Админ-панель")]],
+        resize_keyboard=True
+    )
+
+
+def admin_inline_keyboard():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="👥 Игроки", callback_data="admin:players")],
+        [InlineKeyboardButton(text="💰 Управление балансом", callback_data="admin:coins")],
+        [InlineKeyboardButton(text="🚫 Блокировка", callback_data="admin:ban")],
+        [InlineKeyboardButton(text="📦 Кейсы", callback_data="admin:cases")],
+        [InlineKeyboardButton(text="📊 Статистика", callback_data="admin:stats")],
+        [InlineKeyboardButton(text="🔄 Обновление цен", callback_data="admin:prices")]
+    ])
+
+
+@dp.message(Command("start"))
+async def bot_start(message: Message):
+    if is_telegram_admin(message.from_user.id):
+        await message.answer(
+            "Добро пожаловать, администратор TF2Rewards!",
+            reply_markup=admin_chat_keyboard()
+        )
+    else:
+        await message.answer("Добро пожаловать в TF2Rewards!")
+
+
+@dp.message(Command("admin"))
+async def bot_admin_command(message: Message):
+    if not is_telegram_admin(message.from_user.id):
+        await message.answer("⛔ У вас нет доступа к админ-панели.")
+        return
+
+    await message.answer(
+        "⚙ Админ-панель TF2Rewards\n\n"
+        "Добро пожаловать, администратор!\n"
+        "Выберите нужный раздел:",
+        reply_markup=admin_inline_keyboard()
+    )
+
+@dp.message(F.text == "⚙ Админ-панель")
+async def bot_admin_menu(message: Message):
+    if not is_telegram_admin(message.from_user.id):
+        return
+
+    await message.answer(
+        "Панель администратора. Выберите действие:",
+        reply_markup=admin_inline_keyboard()
+    )
+
+
+@dp.callback_query(F.data.startswith("admin:"))
+async def bot_admin_actions(callback: CallbackQuery):
+    if not is_telegram_admin(callback.from_user.id):
+        await callback.answer("Доступ запрещён", show_alert=True)
+        return
+
+    action = callback.data.split(":", 1)[1]
+    conn = get_db()
+
+    try:
+        if action == "players":
+            rows = conn.execute("""
+                SELECT id, username, telegram_id, coins, is_banned
+                FROM users ORDER BY id DESC LIMIT 10
+            """).fetchall()
+            total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            if rows:
+                lines = [f"ID {r['id']} | {r['username'] or 'Без имени'} | {r['coins']} монет" + (" | 🚫 БАН" if r['is_banned'] else "") for r in rows]
+                answer = f"Игроков всего: {total}\nПоследние 10:\n" + "\n".join(lines)
+            else:
+                answer = "Пока игроков нет."
+            await callback.message.answer(answer)
+
+        elif action == "coins":
+            await callback.message.answer(
+                "Управление балансом. Отправьте команду:\n"
+                "/coins ID_ИГРОКА add КОЛИЧЕСТВО — добавить\n"
+                "/coins ID_ИГРОКА remove КОЛИЧЕСТВО — снять\n"
+                "/coins ID_ИГРОКА set КОЛИЧЕСТВО — установить\n"
+                "ID игрока — внутренний ID из списка игроков."
+            )
+
+        elif action == "ban":
+            await callback.message.answer(
+                "Блокировка игрока:\n"
+                "/ban ID_ИГРОКА причина\n"
+                "/unban ID_ИГРОКА\n"
+                "ID игрока — внутренний ID из списка игроков."
+            )
+
+        elif action == "cases":
+            rows = conn.execute(
+                "SELECT id, name, price FROM cases ORDER BY id"
+            ).fetchall()
+            answer = "Кейсы TF2Rewards:\n" + "\n".join(
+                f"{r['id']}. {r['name']} — {r['price']} монет" for r in rows
+            ) if rows else "Кейсов пока нет."
+            await callback.message.answer(answer)
+
+        elif action == "stats":
+            players = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            banned = conn.execute("SELECT COUNT(*) FROM users WHERE is_banned = 1").fetchone()[0]
+            inventory = conn.execute("SELECT COUNT(*) FROM inventory").fetchone()[0]
+            opened = conn.execute("SELECT COUNT(*) FROM transactions WHERE operation = 'case_open'").fetchone()[0]
+            coins = conn.execute("SELECT COALESCE(SUM(coins), 0) FROM users").fetchone()[0]
+            await callback.message.answer(
+                "Статистика TF2Rewards:\n"
+                f"Игроков: {players}\nЗаблокировано: {banned}\n"
+                f"Предметов в инвентарях: {inventory}\n"
+                f"Открытий кейсов: {opened}\nМонет на балансах: {coins}"
+            )
+
+        elif action == "prices":
+            await callback.answer("Обновляю цены…")
+            try:
+                result = await asyncio.to_thread(update_market_prices, DB_PATH)
+                await callback.message.answer(
+                    "Обновление цен завершено.\n" + json.dumps(result, ensure_ascii=False, indent=2)
+                )
+            except Exception as error:
+                await callback.message.answer(f"Не удалось обновить цены: {error}")
+            return
+
+        else:
+            await callback.message.answer("Неизвестное действие.")
+
+    finally:
+        conn.close()
+
+    await callback.answer()
+
+
+@dp.message(Command("coins"))
+async def bot_admin_coins(message: Message):
+    if not is_telegram_admin(message.from_user.id):
+        return
+
+    parts = (message.text or "").split()
+    if len(parts) != 4:
+        await message.answer("Формат: /coins ID_ИГРОКА add|remove|set КОЛИЧЕСТВО")
+        return
+
+    try:
+        user_id = int(parts[1])
+        action = parts[2].lower()
+        amount = int(parts[3])
+        if user_id <= 0 or amount < 0 or action not in ("add", "remove", "set"):
+            raise ValueError
+        if action != "set" and amount == 0:
+            raise ValueError
+    except ValueError:
+        await message.answer("Проверьте ID, действие и количество монет.")
+        return
+
+    conn = get_db()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        player = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if player is None:
+            await message.answer("Игрок не найден.")
+            conn.rollback()
+            return
+        old = player["coins"]
+        if action == "add":
+            new = old + amount
+        elif action == "remove":
+            if old < amount:
+                await message.answer("У игрока недостаточно монет.")
+                conn.rollback()
+                return
+            new = old - amount
+        else:
+            new = amount
+        conn.execute("UPDATE users SET coins = ? WHERE id = ?", (new, user_id))
+        conn.execute("""
+            INSERT INTO transactions (user_id, operation, amount, description)
+            VALUES (?, ?, ?, ?)
+        """, (user_id, "admin_" + action, new - old, f"Изменение баланса администратором {message.from_user.id}"))
+        conn.commit()
+        await message.answer(f"Баланс игрока {user_id}: {old} → {new} монет.")
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+@dp.message(Command("ban"))
+async def bot_admin_ban(message: Message):
+    if not is_telegram_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split(maxsplit=2)
+    if len(parts) < 2:
+        await message.answer("Формат: /ban ID_ИГРОКА причина")
+        return
+    try:
+        user_id = int(parts[1])
+        if user_id <= 0:
+            raise ValueError
+    except ValueError:
+        await message.answer("Неверный ID игрока.")
+        return
+    reason = parts[2] if len(parts) > 2 else "Причина не указана"
+    conn = get_db()
+    try:
+        player = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if player is None:
+            await message.answer("Игрок не найден.")
+            return
+        if str(player["telegram_id"]) == str(ADMIN_ID):
+            await message.answer("Нельзя заблокировать администратора.")
+            return
+        conn.execute("""
+            UPDATE users SET is_banned = 1, ban_reason = ?,
+            banned_at = CURRENT_TIMESTAMP, banned_by = ? WHERE id = ?
+        """, (reason[:300], message.from_user.id, user_id))
+        conn.commit()
+        await message.answer(f"Игрок {user_id} заблокирован. Причина: {reason[:300]}")
+    finally:
+        conn.close()
+
+
+@dp.message(Command("unban"))
+async def bot_admin_unban(message: Message):
+    if not is_telegram_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split()
+    if len(parts) != 2:
+        await message.answer("Формат: /unban ID_ИГРОКА")
+        return
+    try:
+        user_id = int(parts[1])
+        if user_id <= 0:
+            raise ValueError
+    except ValueError:
+        await message.answer("Неверный ID игрока.")
+        return
+    conn = get_db()
+    try:
+        cursor = conn.execute("""
+            UPDATE users SET is_banned = 0, ban_reason = NULL,
+            banned_at = NULL, banned_by = NULL WHERE id = ?
+        """, (user_id,))
+        conn.commit()
+        await message.answer("Игрок разблокирован." if cursor.rowcount else "Игрок не найден.")
+    finally:
+        conn.close()
+
+
+@app.on_event("startup")
+async def start_telegram_bot():
+    global bot, bot_polling_task
+    if not BOT_TOKEN:
+        print("BOT_TOKEN не задан — Telegram-бот не запущен.")
+        return
+    bot = Bot(token=BOT_TOKEN)
+    bot_polling_task = asyncio.create_task(dp.start_polling(bot))
+    print("Telegram-бот TF2Rewards запущен.")
+
+
+@app.on_event("shutdown")
+async def stop_telegram_bot():
+    global bot, bot_polling_task
+    if bot_polling_task is not None:
+        await dp.stop_polling()
+        try:
+            await bot_polling_task
+        except Exception as error:
+            print(f"Ошибка остановки Telegram-бота: {error}")
+        bot_polling_task = None
+    if bot is not None:
+        await bot.session.close()
+        bot = None
