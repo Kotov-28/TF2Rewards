@@ -217,6 +217,20 @@ def init_db():
                 VALUES (?, ?, ?, ?)
             """, case)
 
+        # Удаляем старого тестового игрока и связанные с ним тестовые данные.
+        # Реальные аккаунты с другими именами не затрагиваются.
+        demo_users = conn.execute(
+            "SELECT id FROM users WHERE LOWER(TRIM(username)) = ?",
+            ("demoplayer",)
+        ).fetchall()
+
+        for demo_user in demo_users:
+            demo_id = demo_user["id"]
+            conn.execute("DELETE FROM inventory WHERE user_id = ?", (demo_id,))
+            conn.execute("DELETE FROM transactions WHERE user_id = ?", (demo_id,))
+            conn.execute("DELETE FROM daily_claims WHERE user_id = ?", (demo_id,))
+            conn.execute("DELETE FROM users WHERE id = ?", (demo_id,))
+
         conn.commit()
 
     finally:
