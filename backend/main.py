@@ -935,6 +935,7 @@ def open_case(
 
 # Инвентарь
 
+
 @app.get("/api/inventory")
 def get_inventory(user: dict = Depends(get_current_user)):
     user_id = user["id"]
@@ -947,7 +948,8 @@ def get_inventory(user: dict = Depends(get_current_user)):
                 case_items.market_price_coins,
                 case_items.store_price_coins,
                 case_items.price_updated_at,
-                case_items.market_source
+                case_items.market_source,
+                case_items.image_url
             FROM inventory
             LEFT JOIN case_items
                 ON case_items.id = inventory.item_id
