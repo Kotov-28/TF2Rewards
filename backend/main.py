@@ -1505,27 +1505,39 @@ async def bot_admin_command(message: Message):
     )
 
 
+
 @dp.message(F.text == "👥 Игроки")
 async def admin_players_button(message: Message):
     if not is_telegram_admin(message.from_user.id):
         return
+
     conn = get_db()
     try:
         rows = conn.execute("""
             SELECT id, username, telegram_id, coins, is_banned
             FROM users ORDER BY id DESC LIMIT 10
         """).fetchall()
+
         total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+
         if rows:
             lines = [
-                f"ID {r['id']} | {r['username'] or 'Без имени'} | {r['coins']} монет"
+                f"ID: {r['id']} | Telegram ID: {r['telegram_id']}\n"
+                f"Игрок: {r['username'] or 'Без имени'} | "
+                f"Монеты: {r['coins']}"
                 + (" | 🚫 БАН" if r['is_banned'] else "")
                 for r in rows
             ]
-            answer = f"👥 Игроков всего: {total}\nПоследние 10:\n" + "\n".join(lines)
+
+            answer = (
+                f"👥 Игроков всего: {total}\n\n"
+                + "\n\n".join(lines)
+            )
         else:
             answer = "Пока игроков нет."
+
         await message.answer(answer, reply_markup=admin_chat_keyboard())
+
     finally:
         conn.close()
 
