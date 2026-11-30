@@ -1,399 +1,254 @@
 
-    <!DOCTYPE html>
-    <html lang="ru">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>TF2Rewards</title>
-        <link rel="stylesheet" href="/static/style.css">
-    </head>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TF2Rewards</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
 
-    <body>
-
-    <div class="app">
-
-        <!-- Верхняя панель -->
-        <header class="header">
-            <div class="logo">
-                <span class="logo-icon">⚙</span>
-                <h1>TF2<span>Rewards</span></h1>
-            </div>
-
-            <div class="balance">
-                🪙 <span id="coins">100</span>
-            </div>
-        </header>
-
-        <!-- Главная -->
-        <section class="welcome nav-part" data-nav-page="home">
-            <div class="welcome-content">
-                <span class="welcome-label">TEAM FORTRESS 2</span>
-                <h2>Добро пожаловать, боец!</h2>
-                <p>
-                    Открывай кейсы, собирай предметы,
-                    участвуй в битвах и пополняй свою коллекцию.
-                </p>
-            </div>
-        </section>
-
-        <!-- Ежедневный бонус -->
-        <section class="daily section nav-part" data-nav-page="home">
-            <div class="section-heading">
-                <h2>Ежедневный бонус</h2>
-            </div>
-
-            <div class="daily-content">
-                <div>
-                    <h3>Не забывай заходить каждый день!</h3>
-                    <p>Получай до 70 монет за ежедневный вход.</p>
-                </div>
-
-                <button id="daily-button">
-                    Получить бонус
-                </button>
-            </div>
-
-            <p id="daily-message"></p>
-        </section>
-
-        <!-- Кейсы -->
-        <section class="cases section nav-part" data-nav-page="cases">
-            <div class="section-heading">
-                <h2>Коллекция кейсов</h2>
-                <span class="section-subtitle">Выбери свой кейс</span>
-            </div>
-
-            <div id="cases-container" class="cases-container">
-                <p>Загрузка кейсов...</p>
-            </div>
-        </section>
-
-        <!-- Страница отдельного кейса -->
-        <section id="case-page" class="section nav-part"
-                data-nav-page="cases" style="display: none;">
-
-            <button id="back-to-cases" type="button">
-                ← Назад к кейсам
-            </button>
-
-            <div class="section-heading">
-                <h2 id="selected-case-name">Название кейса</h2>
-                <span class="section-subtitle" id="selected-case-description">
-                    Описание кейса
-                </span>
-            </div>
-
-            <div class="case-opening">
-                <h3>Открытие кейса</h3>
-
-                <div id="case-roulette">
-                    Здесь будет рулетка
-                </div>
-
-                <button id="open-selected-case" type="button">
-                    Открыть кейс
-                </button>
-            </div>
-
-            <div class="case-content">
-                <h3>Содержимое кейса</h3>
-
-                <div id="case-items-container">
-                    <p>Загрузка предметов...</p>
-                </div>
-            </div>
-        </section>
-
-        
-<!-- Игры -->
-<section class="section nav-part" data-nav-page="games">
-    <div class="section-heading">
-        <h2>Мини-игры</h2>
-        <span class="section-subtitle">Испытай свою удачу!</span>
-    </div>
-
-    <div id="games-menu" class="games-container">
-
-        <div class="game-card">
-            <div class="game-icon">⬆️</div>
-            <h3>Апгрейд</h3>
-            <p>
-                Используй свои предметы,
-                чтобы попытаться получить более дорогой.
-            </p>
-            <button id="upgrade-open-button" type="button">
-                Играть
-            </button>
+    <header class="header">
+        <div class="logo">
+            <span class="logo-icon">⚙</span>
+            <h1>TF2<span>Rewards</span></h1>
         </div>
+        <div class="balance">🪙 <span id="coins">100</span></div>
+    </header>
 
-        <div class="game-card">
-            <div class="game-icon">⚔️</div>
-            <h3>Битва кейсов</h3>
-            <p>
-                Сражайся с другими игроками
-                и соревнуйся за победу.
-            </p>
-            <button type="button" disabled>
-                Скоро
-            </button>
+    <section class="welcome nav-part nav-active" data-nav-page="home">
+        <div class="welcome-content">
+            <span class="welcome-label">TEAM FORTRESS 2</span>
+            <h2>Добро пожаловать, боец!</h2>
+            <p>Открывай кейсы, собирай предметы, участвуй в битвах и пополняй свою коллекцию.</p>
         </div>
+    </section>
 
-    </div>
+    <section class="daily section nav-part nav-active" data-nav-page="home">
+        <div class="section-heading">
+            <h2>Ежедневный бонус</h2>
+        </div>
+        <div class="daily-content">
+            <div>
+                <h3>Не забывай заходить каждый день!</h3>
+                <p>Получай до 70 монет за ежедневный вход.</p>
+            </div>
+            <button id="daily-button" type="button">Получить бонус</button>
+        </div>
+        <p id="daily-message"></p>
+    </section>
 
-    <!-- Интерфейс апгрейда -->
-    <div id="upgrade-panel" style="display: none;">
+    <section class="cases section nav-part" data-nav-page="cases">
+        <div class="section-heading">
+            <h2>Коллекция кейсов</h2>
+            <span class="section-subtitle">Выбери свой кейс</span>
+        </div>
+        <div id="cases-container" class="cases-container">
+            <p>Загрузка кейсов...</p>
+        </div>
+    </section>
 
-        <button id="upgrade-back-button" type="button">
-            ← Назад к играм
-        </button>
+    <section id="case-page" class="section nav-part" data-nav-page="cases" style="display:none;">
+        <button id="back-to-cases" type="button">← Назад к кейсам</button>
 
         <div class="section-heading">
-            <h2>⬆️ Апгрейд предметов</h2>
-            <span class="section-subtitle">
-                Попробуй улучшить свой предмет!
-            </span>
+            <h2 id="selected-case-name">Название кейса</h2>
+            <span class="section-subtitle" id="selected-case-description">Описание кейса</span>
         </div>
 
-        <div class="upgrade-section">
-            <h3>1. Выбери свой предмет</h3>
-            <div id="upgrade-inventory" class="inventory-container">
+        <div class="case-opening">
+            <h3>Открытие кейса</h3>
+            <div id="case-roulette">Здесь будет рулетка</div>
+            <button id="open-selected-case" type="button">Открыть кейс</button>
+        </div>
+
+        <div class="case-content">
+            <h3>Содержимое кейса</h3>
+            <div id="case-items-container">
                 <p>Загрузка предметов...</p>
             </div>
         </div>
+    </section>
 
-        <div class="upgrade-section">
-            <h3>2. Выбери желаемый предмет</h3>
-            <div id="upgrade-targets" class="inventory-container">
-                <p>Сначала выбери свой предмет.</p>
+    <section class="section nav-part" data-nav-page="games">
+        <div class="section-heading">
+            <h2>Мини-игры</h2>
+            <span class="section-subtitle">Испытай свою удачу!</span>
+        </div>
+
+        <div id="games-menu" class="games-container">
+            <div class="game-card">
+                <div class="game-icon">⬆️</div>
+                <h3>Апгрейд</h3>
+                <p>Используй свои предметы, чтобы попытаться получить более дорогой.</p>
+                <button id="upgrade-open-button" type="button">Играть</button>
+            </div>
+
+            <div class="game-card">
+                <div class="game-icon">⚔️</div>
+                <h3>Битва кейсов</h3>
+                <p>Сражайся с другими игроками и соревнуйся за победу.</p>
+                <button type="button" disabled>Скоро</button>
             </div>
         </div>
 
-        <div class="upgrade-result">
-            <h3>Шанс успеха</h3>
-            <strong id="upgrade-chance">0%</strong>
+        <div id="upgrade-panel" style="display:none;">
+            <button id="upgrade-back-button" type="button">← Назад к играм</button>
 
-            <p id="upgrade-description">
-                Выбери два предмета для расчёта шанса.
-            </p>
+            <div class="section-heading">
+                <h2>⬆️ Апгрейд предметов</h2>
+                <span class="section-subtitle">Попробуй улучшить свой предмет!</span>
+            </div>
 
-            <button id="upgrade-start-button" type="button" disabled>
-                Улучшить предмет
-            </button>
+            <div class="upgrade-section">
+                <h3>1. Выбери свой предмет</h3>
+                <div id="upgrade-inventory" class="inventory-container">
+                    <p>Загрузка предметов...</p>
+                </div>
+            </div>
 
-            <p id="upgrade-message"></p>
+            <div class="upgrade-section">
+                <h3>2. Выбери желаемый предмет</h3>
+                <div id="upgrade-targets" class="inventory-container">
+                    <p>Сначала выбери свой предмет.</p>
+                </div>
+            </div>
+
+            <div class="upgrade-result">
+                <h3>Шанс успеха</h3>
+                <strong id="upgrade-chance">0%</strong>
+                <p id="upgrade-description">Выбери два предмета для расчёта шанса.</p>
+
+                <div class="upgrade-wheel-container">
+                    <div class="upgrade-pointer"></div>
+
+                    <div id="upgrade-wheel" class="upgrade-wheel">
+                        <div class="wheel-center">
+                            <span>TF2</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wheel-legend">
+                    <span><i class="legend-win"></i> Победа</span>
+                    <span><i class="legend-lose"></i> Проигрыш</span>
+                </div>
+
+                <button id="upgrade-start-button" type="button" disabled>
+                    Крутить рулетку
+                </button>
+
+                <p id="upgrade-message"></p>
+            </div>
+        </div>
+    </section>
+
+    <section class="inventory section nav-part" data-nav-page="inventory">
+        <div class="section-heading">
+            <h2>Мой инвентарь</h2>
+        </div>
+        <div id="inventory-container" class="inventory-container">
+            <p>Инвентарь загружается...</p>
+        </div>
+    </section>
+
+    <section class="profile section nav-part" data-nav-page="profile">
+        <div class="section-heading">
+            <h2>Мой профиль</h2>
         </div>
 
-    </div>
-</section>
-
-
-        <!-- Инвентарь -->
-        <section class="inventory section nav-part"
-                data-nav-page="inventory">
-
-            <div class="section-heading">
-                <h2>Мой инвентарь</h2>
+        <div class="profile-grid">
+            <div class="profile-card">
+                <span>Игрок</span>
+                <strong id="username">Загрузка...</strong>
             </div>
-
-            <div id="inventory-container" class="inventory-container">
-                <p>Инвентарь загружается...</p>
+            <div class="profile-card">
+                <span>Уровень</span>
+                <strong id="level">1</strong>
             </div>
-        </section>
-
-        <!-- Профиль -->
-        <section class="profile section nav-part" data-nav-page="profile">
-
-            <div class="section-heading">
-                <h2>Мой профиль</h2>
+            <div class="profile-card">
+                <span>Опыт</span>
+                <strong id="xp">0</strong>
             </div>
-
-            <div class="profile-grid">
-
-                <div class="profile-card">
-                    <span>Игрок</span>
-                    <strong id="username">Загрузка...</strong>
-                </div>
-
-                <div class="profile-card">
-                    <span>Уровень</span>
-                    <strong id="level">1</strong>
-                </div>
-
-                <div class="profile-card">
-                    <span>Опыт</span>
-                    <strong id="xp">0</strong>
-                </div>
-
-                <div class="profile-card">
-                    <span>Предметы</span>
-                    <strong id="inventory-count">0</strong>
-                </div>
-
+            <div class="profile-card">
+                <span>Предметы</span>
+                <strong id="inventory-count">0</strong>
             </div>
+        </div>
 
-            <div class="section-heading">
-                <h2>История операций</h2>
-            </div>
+        <div class="section-heading">
+            <h2>История операций</h2>
+        </div>
+        <div id="history-container">
+            <p>История загружается...</p>
+        </div>
+    </section>
 
-            <div id="history-container">
-                <p>История загружается...</p>
-            </div>
-        </section>
+    <section id="admin-panel" class="section" style="display:none;">
+        <div class="section-heading">
+            <h2>⚙ Админ-панель</h2>
+            <span class="section-subtitle">Управление игроками</span>
+        </div>
 
-        <!-- Админ-панель -->
-        <section id="admin-panel" class="section" style="display: none;">
+        <div class="admin-search">
+            <input type="text" id="admin-search-input" placeholder="Telegram ID или username">
+            <button id="admin-search-button" type="button">Найти игрока</button>
+        </div>
 
-            <div class="section-heading">
-                <h2>⚙ Админ-панель</h2>
-                <span class="section-subtitle">Управление игроками</span>
-            </div>
+        <div id="admin-players-container">
+            <p>Введите данные игрока для поиска.</p>
+        </div>
 
-            <div class="admin-search">
-                <input
-                    type="text"
-                    id="admin-search-input"
-                    placeholder="Telegram ID или username"
-                >
+        <div id="admin-player-details" style="display:none;">
+            <h3 id="admin-player-name">Игрок</h3>
+            <p>ID: <span id="admin-player-id"></span></p>
+            <p>Баланс: <span id="admin-player-coins"></span> монет</p>
+            <p>Статус: <span id="admin-player-status"></span></p>
 
-                <button id="admin-search-button" type="button">
-                    Найти игрока
-                </button>
-            </div>
+            <input type="number" id="admin-coins-amount" min="0" placeholder="Количество монет">
 
-            <div id="admin-players-container">
-                <p>Введите данные игрока для поиска.</p>
-            </div>
+            <button id="admin-add-coins" type="button">Выдать монеты</button>
+            <button id="admin-remove-coins" type="button">Забрать монеты</button>
+            <button id="admin-set-coins" type="button">Установить баланс</button>
 
-            <div id="admin-player-details" style="display: none;">
+            <input type="text" id="admin-ban-reason" maxlength="300" placeholder="Причина блокировки">
 
-                <h3 id="admin-player-name">Игрок</h3>
+            <button id="admin-ban-button" type="button">Заблокировать</button>
+            <button id="admin-unban-button" type="button">Разблокировать</button>
 
-                <p>ID: <span id="admin-player-id"></span></p>
-                <p>Баланс: <span id="admin-player-coins"></span> монет</p>
-                <p>Статус: <span id="admin-player-status"></span></p>
+            <p id="admin-message"></p>
+        </div>
+    </section>
 
-                <input
-                    type="number"
-                    id="admin-coins-amount"
-                    min="0"
-                    placeholder="Количество монет"
-                >
+    <footer class="footer nav-part nav-active" data-nav-page="home">
+        <h2>TF2Rewards</h2>
+        <p>Фанатский проект по мотивам Team Fortress 2.</p>
+        <p>Предметы пока виртуальные и не находятся в Steam.</p>
+        <span>© 2026 TF2Rewards</span>
+    </footer>
 
-                <button id="admin-add-coins" type="button">
-                    Выдать монеты
-                </button>
+    <nav class="bottom-nav">
+        <button class="nav-button active" data-page="home" type="button">
+            <span class="nav-icon">⌂</span><span>Главная</span>
+        </button>
+        <button class="nav-button" data-page="cases" type="button">
+            <span class="nav-icon">📦</span><span>Кейсы</span>
+        </button>
+        <button class="nav-button" data-page="games" type="button">
+            <span class="nav-icon">🎮</span><span>Игры</span>
+        </button>
+        <button class="nav-button" data-page="inventory" type="button">
+            <span class="nav-icon">🎒</span><span>Инвентарь</span>
+        </button>
+        <button class="nav-button" data-page="profile" type="button">
+            <span class="nav-icon">👤</span><span>Профиль</span>
+        </button>
+    </nav>
+</div>
 
-                <button id="admin-remove-coins" type="button">
-                    Забрать монеты
-                </button>
-
-                <button id="admin-set-coins" type="button">
-                    Установить баланс
-                </button>
-
-                <input
-                    type="text"
-                    id="admin-ban-reason"
-                    maxlength="300"
-                    placeholder="Причина блокировки"
-                >
-
-                <button id="admin-ban-button" type="button">
-                    Заблокировать
-                </button>
-
-                <button id="admin-unban-button" type="button">
-                    Разблокировать
-                </button>
-
-                <p id="admin-message"></p>
-            </div>
-        </section>
-
-        <!-- Подвал -->
-        <footer class="footer nav-part" data-nav-page="home">
-            <h2>TF2Rewards</h2>
-
-            <p>Фанатский проект по мотивам Team Fortress 2.</p>
-
-            <p>Предметы пока виртуальные и не находятся в Steam.</p>
-
-            <span>© 2026 TF2Rewards</span>
-        </footer>
-
-        <!-- Нижняя навигация -->
-        <nav class="bottom-nav">
-
-            <button class="nav-button active" data-page="home" type="button">
-                <span class="nav-icon">⌂</span>
-                <span>Главная</span>
-            </button>
-
-            <button class="nav-button" data-page="cases" type="button">
-                <span class="nav-icon">📦</span>
-                <span>Кейсы</span>
-            </button>
-
-            <button class="nav-button" data-page="games" type="button">
-                <span class="nav-icon">🎮</span>
-                <span>Игры</span>
-            </button>
-
-            <button class="nav-button" data-page="inventory" type="button">
-                <span class="nav-icon">🎒</span>
-                <span>Инвентарь</span>
-            </button>
-
-            <button class="nav-button" data-page="profile" type="button">
-                <span class="nav-icon">👤</span>
-                <span>Профиль</span>
-            </button>
-
-        </nav>
-
-    </div>
-
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-
-    <script>
-        if (!window.Telegram || !window.Telegram.WebApp) {
-            console.error("Telegram WebApp API не загрузился");
-        } else {
-            console.log("Telegram WebApp API подключён");
-        }
-    </script>
-
-    <script src="/static/script.js"></script>
-
-    <!-- Переключение нижнего меню -->
-    <script>
-        const navButtons = document.querySelectorAll(".nav-button");
-        const navParts = document.querySelectorAll(".nav-part");
-
-        navButtons.forEach(button => {
-            button.addEventListener("click", () => {
-                const page = button.dataset.page;
-
-                navButtons.forEach(item => {
-                    item.classList.remove("active");
-                });
-
-                button.classList.add("active");
-
-                navParts.forEach(section => {
-                    section.classList.toggle(
-                        "nav-active",
-                        section.dataset.navPage === page
-                    );
-                });
-
-                window.scrollTo({
-                    top: 0,
-                    behavior: "smooth"
-                });
-            });
-        });
-    </script>
-
-    </body>
-    </html>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/static/script.js"></script>
+</body>
+</html>
