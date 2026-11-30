@@ -1093,7 +1093,7 @@ async function startUpgrade() {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                inventory_id: selectedUpgradeItem.id,
+                inventory_id: selectedUpgradeItem.inventory_id,
                 target_item_id: selectedUpgradeTarget.id
             })
         });
