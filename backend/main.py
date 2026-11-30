@@ -18,11 +18,8 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
 from aiogram.types import (
     Message,
-    CallbackQuery,
     ReplyKeyboardMarkup,
-    KeyboardButton,
-    InlineKeyboardMarkup,
-    InlineKeyboardButton
+    KeyboardButton
 )
 
 from backend.market_prices import update_market_prices
@@ -1235,28 +1232,35 @@ def is_telegram_admin(telegram_id):
 
 
 def admin_chat_keyboard():
+    """Постоянная клавиатура администратора под полем ввода Telegram."""
     return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text="⚙ Админ-панель")]],
-        resize_keyboard=True
+        keyboard=[
+            [
+                KeyboardButton(text="👥 Игроки"),
+                KeyboardButton(text="💰 Баланс")
+            ],
+            [
+                KeyboardButton(text="🚫 Блокировки"),
+                KeyboardButton(text="📦 Кейсы")
+            ],
+            [
+                KeyboardButton(text="📊 Статистика"),
+                KeyboardButton(text="🔄 Цены")
+            ]
+        ],
+        resize_keyboard=True,
+        is_persistent=True,
+        one_time_keyboard=False,
+        input_field_placeholder="Выберите раздел админ-панели"
     )
-
-
-def admin_inline_keyboard():
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="👥 Игроки", callback_data="admin:players")],
-        [InlineKeyboardButton(text="💰 Управление балансом", callback_data="admin:coins")],
-        [InlineKeyboardButton(text="🚫 Блокировка", callback_data="admin:ban")],
-        [InlineKeyboardButton(text="📦 Кейсы", callback_data="admin:cases")],
-        [InlineKeyboardButton(text="📊 Статистика", callback_data="admin:stats")],
-        [InlineKeyboardButton(text="🔄 Обновление цен", callback_data="admin:prices")]
-    ])
 
 
 @dp.message(Command("start"))
 async def bot_start(message: Message):
     if is_telegram_admin(message.from_user.id):
         await message.answer(
-            "Добро пожаловать, администратор TF2Rewards!",
+            "Добро пожаловать, администратор TF2Rewards!\n"
+            "Панель управления находится под полем ввода.",
             reply_markup=admin_chat_keyboard()
         )
     else:
@@ -1271,102 +1275,127 @@ async def bot_admin_command(message: Message):
 
     await message.answer(
         "⚙ Админ-панель TF2Rewards\n\n"
-        "Добро пожаловать, администратор!\n"
-        "Выберите нужный раздел:",
-        reply_markup=admin_inline_keyboard()
+        "Выберите нужный раздел на клавиатуре под полем ввода:",
+        reply_markup=admin_chat_keyboard()
     )
 
-@dp.message(F.text == "⚙ Админ-панель")
-async def bot_admin_menu(message: Message):
+
+@dp.message(F.text == "👥 Игроки")
+async def admin_players_button(message: Message):
     if not is_telegram_admin(message.from_user.id):
         return
-
-    await message.answer(
-        "Панель администратора. Выберите действие:",
-        reply_markup=admin_inline_keyboard()
-    )
-
-
-@dp.callback_query(F.data.startswith("admin:"))
-async def bot_admin_actions(callback: CallbackQuery):
-    if not is_telegram_admin(callback.from_user.id):
-        await callback.answer("Доступ запрещён", show_alert=True)
-        return
-
-    action = callback.data.split(":", 1)[1]
     conn = get_db()
-
     try:
-        if action == "players":
-            rows = conn.execute("""
-                SELECT id, username, telegram_id, coins, is_banned
-                FROM users ORDER BY id DESC LIMIT 10
-            """).fetchall()
-            total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-            if rows:
-                lines = [f"ID {r['id']} | {r['username'] or 'Без имени'} | {r['coins']} монет" + (" | 🚫 БАН" if r['is_banned'] else "") for r in rows]
-                answer = f"Игроков всего: {total}\nПоследние 10:\n" + "\n".join(lines)
-            else:
-                answer = "Пока игроков нет."
-            await callback.message.answer(answer)
-
-        elif action == "coins":
-            await callback.message.answer(
-                "Управление балансом. Отправьте команду:\n"
-                "/coins ID_ИГРОКА add КОЛИЧЕСТВО — добавить\n"
-                "/coins ID_ИГРОКА remove КОЛИЧЕСТВО — снять\n"
-                "/coins ID_ИГРОКА set КОЛИЧЕСТВО — установить\n"
-                "ID игрока — внутренний ID из списка игроков."
-            )
-
-        elif action == "ban":
-            await callback.message.answer(
-                "Блокировка игрока:\n"
-                "/ban ID_ИГРОКА причина\n"
-                "/unban ID_ИГРОКА\n"
-                "ID игрока — внутренний ID из списка игроков."
-            )
-
-        elif action == "cases":
-            rows = conn.execute(
-                "SELECT id, name, price FROM cases ORDER BY id"
-            ).fetchall()
-            answer = "Кейсы TF2Rewards:\n" + "\n".join(
-                f"{r['id']}. {r['name']} — {r['price']} монет" for r in rows
-            ) if rows else "Кейсов пока нет."
-            await callback.message.answer(answer)
-
-        elif action == "stats":
-            players = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-            banned = conn.execute("SELECT COUNT(*) FROM users WHERE is_banned = 1").fetchone()[0]
-            inventory = conn.execute("SELECT COUNT(*) FROM inventory").fetchone()[0]
-            opened = conn.execute("SELECT COUNT(*) FROM transactions WHERE operation = 'case_open'").fetchone()[0]
-            coins = conn.execute("SELECT COALESCE(SUM(coins), 0) FROM users").fetchone()[0]
-            await callback.message.answer(
-                "Статистика TF2Rewards:\n"
-                f"Игроков: {players}\nЗаблокировано: {banned}\n"
-                f"Предметов в инвентарях: {inventory}\n"
-                f"Открытий кейсов: {opened}\nМонет на балансах: {coins}"
-            )
-
-        elif action == "prices":
-            await callback.answer("Обновляю цены…")
-            try:
-                result = await asyncio.to_thread(update_market_prices, DB_PATH)
-                await callback.message.answer(
-                    "Обновление цен завершено.\n" + json.dumps(result, ensure_ascii=False, indent=2)
-                )
-            except Exception as error:
-                await callback.message.answer(f"Не удалось обновить цены: {error}")
-            return
-
+        rows = conn.execute("""
+            SELECT id, username, telegram_id, coins, is_banned
+            FROM users ORDER BY id DESC LIMIT 10
+        """).fetchall()
+        total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        if rows:
+            lines = [
+                f"ID {r['id']} | {r['username'] or 'Без имени'} | {r['coins']} монет"
+                + (" | 🚫 БАН" if r['is_banned'] else "")
+                for r in rows
+            ]
+            answer = f"👥 Игроков всего: {total}\nПоследние 10:\n" + "\n".join(lines)
         else:
-            await callback.message.answer("Неизвестное действие.")
-
+            answer = "Пока игроков нет."
+        await message.answer(answer, reply_markup=admin_chat_keyboard())
     finally:
         conn.close()
 
-    await callback.answer()
+
+@dp.message(F.text == "💰 Баланс")
+async def admin_balance_button(message: Message):
+    if not is_telegram_admin(message.from_user.id):
+        return
+    await message.answer(
+        "💰 Управление балансом:\n"
+        "/coins ID_ИГРОКА add КОЛИЧЕСТВО — добавить\n"
+        "/coins ID_ИГРОКА remove КОЛИЧЕСТВО — снять\n"
+        "/coins ID_ИГРОКА set КОЛИЧЕСТВО — установить\n\n"
+        "ID игрока — внутренний ID из списка игроков.",
+        reply_markup=admin_chat_keyboard()
+    )
+
+
+@dp.message(F.text == "🚫 Блокировки")
+async def admin_bans_button(message: Message):
+    if not is_telegram_admin(message.from_user.id):
+        return
+    await message.answer(
+        "🚫 Управление блокировками:\n"
+        "/ban ID_ИГРОКА причина — заблокировать\n"
+        "/unban ID_ИГРОКА — разблокировать\n\n"
+        "ID игрока — внутренний ID из списка игроков.",
+        reply_markup=admin_chat_keyboard()
+    )
+
+
+@dp.message(F.text == "📦 Кейсы")
+async def admin_cases_button(message: Message):
+    if not is_telegram_admin(message.from_user.id):
+        return
+    conn = get_db()
+    try:
+        rows = conn.execute("SELECT id, name, price FROM cases ORDER BY id").fetchall()
+        if rows:
+            answer = "📦 Кейсы TF2Rewards:\n" + "\n".join(
+                f"{r['id']}. {r['name']} — {r['price']} монет" for r in rows
+            )
+        else:
+            answer = "Кейсов пока нет."
+        await message.answer(answer, reply_markup=admin_chat_keyboard())
+    finally:
+        conn.close()
+
+
+@dp.message(F.text == "📊 Статистика")
+async def admin_stats_button(message: Message):
+    if not is_telegram_admin(message.from_user.id):
+        return
+    conn = get_db()
+    try:
+        players = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        banned = conn.execute("SELECT COUNT(*) FROM users WHERE is_banned = 1").fetchone()[0]
+        inventory = conn.execute("SELECT COUNT(*) FROM inventory").fetchone()[0]
+        opened = conn.execute(
+            "SELECT COUNT(*) FROM transactions WHERE operation = 'case_open'"
+        ).fetchone()[0]
+        coins = conn.execute("SELECT COALESCE(SUM(coins), 0) FROM users").fetchone()[0]
+        await message.answer(
+            "📊 Статистика TF2Rewards:\n"
+            f"Игроков: {players}\n"
+            f"Заблокировано: {banned}\n"
+            f"Предметов в инвентарях: {inventory}\n"
+            f"Открытий кейсов: {opened}\n"
+            f"Монет на балансах: {coins}",
+            reply_markup=admin_chat_keyboard()
+        )
+    finally:
+        conn.close()
+
+
+@dp.message(F.text == "🔄 Цены")
+async def admin_prices_button(message: Message):
+    if not is_telegram_admin(message.from_user.id):
+        return
+    await message.answer(
+        "🔄 Начинаю обновление рыночных цен...",
+        reply_markup=admin_chat_keyboard()
+    )
+    try:
+        result = await asyncio.to_thread(update_market_prices, DB_PATH)
+        await message.answer(
+            "Обновление цен завершено.\n"
+            + json.dumps(result, ensure_ascii=False, indent=2),
+            reply_markup=admin_chat_keyboard()
+        )
+    except Exception as error:
+        await message.answer(
+            f"Не удалось обновить цены: {error}",
+            reply_markup=admin_chat_keyboard()
+        )
 
 
 @dp.message(Command("coins"))
