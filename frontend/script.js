@@ -1,12 +1,17 @@
 
+// Глобальные переменные
+
 let telegramApp = null;
 let userId = null;
 let selectedCase = null;
 let adminSelectedPlayer = null;
+
 let upgradeInventory = [];
 let upgradeTargets = [];
 let selectedUpgradeItem = null;
 let selectedUpgradeTarget = null;
+
+let upgradeSpinning = false;
 
 // Запуск приложения
 
@@ -21,7 +26,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     telegramApp.ready();
     telegramApp.expand();
 
+    setupNavigation();
+
     await login();
+
     setupAdminPanel();
     setupUpgrade();
 
@@ -41,6 +49,37 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     };
 });
+
+// Нижняя навигация
+
+function setupNavigation() {
+    const navButtons = document.querySelectorAll(".nav-button");
+    const navParts = document.querySelectorAll(".nav-part");
+
+    navButtons.forEach(button => {
+        button.addEventListener("click", () => {
+            const page = button.dataset.page;
+
+            navButtons.forEach(item => {
+                item.classList.remove("active");
+            });
+
+            button.classList.add("active");
+
+            navParts.forEach(section => {
+                section.classList.toggle(
+                    "nav-active",
+                    section.dataset.navPage === page
+                );
+            });
+
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
+        });
+    });
+}
 
 // Настройка админ-панели
 
@@ -128,11 +167,8 @@ function selectAdminPlayer(player) {
     document.getElementById("admin-player-name").textContent =
         player.username || "Игрок";
 
-    document.getElementById("admin-player-id").textContent =
-        player.id;
-
-    document.getElementById("admin-player-coins").textContent =
-        player.coins;
+    document.getElementById("admin-player-id").textContent = player.id;
+    document.getElementById("admin-player-coins").textContent = player.coins;
 
     document.getElementById("admin-player-status").textContent =
         player.is_banned ? "Заблокирован" : "Активен";
@@ -201,11 +237,11 @@ async function manageAdminBan(banned) {
 
     const reason = document.getElementById("admin-ban-reason").value.trim();
 
-    if (banned && !confirm("Заблокировать этого игрока?")) {
-        return;
-    }
-
-    if (!banned && !confirm("Разблокировать этого игрока?")) {
+    if (!confirm(
+        banned
+            ? "Заблокировать этого игрока?"
+            : "Разблокировать этого игрока?"
+    )) {
         return;
     }
 
@@ -282,7 +318,6 @@ async function login() {
 
         const user = await apiRequest("/api/me");
 
-        // Показываем админ-панель только администратору
         const adminPanel = document.getElementById("admin-panel");
 
         if (adminPanel) {
@@ -310,17 +345,10 @@ async function login() {
 async function loadProfile() {
     const user = await apiRequest("/api/me");
 
-    document.getElementById("username").textContent =
-        user.username;
-
-    document.getElementById("coins").textContent =
-        user.coins;
-
-    document.getElementById("level").textContent =
-        user.level;
-
-    document.getElementById("xp").textContent =
-        user.xp;
+    document.getElementById("username").textContent = user.username;
+    document.getElementById("coins").textContent = user.coins;
+    document.getElementById("level").textContent = user.level;
+    document.getElementById("xp").textContent = user.xp;
 
     document.getElementById("inventory-count").textContent =
         user.inventory_count;
@@ -385,14 +413,7 @@ async function loadCases() {
             openCasePage(item);
         });
 
-        card.append(
-            icon,
-            title,
-            description,
-            price,
-            button
-        );
-
+        card.append(icon, title, description, price, button);
         container.appendChild(card);
     });
 }
@@ -427,9 +448,7 @@ async function loadCaseItems(caseId) {
     container.innerHTML = "<p>Загрузка предметов...</p>";
 
     try {
-        const items = await apiRequest(
-            `/api/cases/${caseId}/items`
-        );
+        const items = await apiRequest(`/api/cases/${caseId}/items`);
 
         container.innerHTML = "";
 
@@ -479,9 +498,7 @@ async function openCase(caseId) {
     const button = document.getElementById("open-selected-case");
     const roulette = document.getElementById("case-roulette");
 
-    if (!userId || !selectedCase) {
-        return;
-    }
+    if (!userId || !selectedCase) return;
 
     button.disabled = true;
     button.textContent = "Открываем кейс...";
@@ -490,16 +507,12 @@ async function openCase(caseId) {
     roulette.style.boxShadow = "";
 
     try {
-        // Загружаем предметы кейса
-        const items = await apiRequest(
-            `/api/cases/${caseId}/items`
-        );
+        const items = await apiRequest(`/api/cases/${caseId}/items`);
 
         if (!items || items.length === 0) {
             throw new Error("В кейсе нет предметов");
         }
 
-        // Сервер определяет настоящий выигрыш
         const data = await apiRequest(
             `/api/cases/${caseId}/open`,
             { method: "POST" }
@@ -511,15 +524,12 @@ async function openCase(caseId) {
 
         const winningItem = data.item;
 
-        // Создаём ленту рулетки
         roulette.innerHTML = "";
 
         const track = document.createElement("div");
         track.className = "roulette-track";
-
         roulette.appendChild(track);
 
-        // Создание карточки предмета
         function createCard(item, isWinner = false) {
             const card = document.createElement("div");
             card.className = "roulette-card";
@@ -543,10 +553,7 @@ async function openCase(caseId) {
             }
 
             image.alt = item.item_name;
-
-            image.onerror = () => {
-                image.style.display = "none";
-            };
+            image.onerror = () => image.style.display = "none";
 
             const name = document.createElement("h4");
             name.textContent = item.item_name;
@@ -559,7 +566,6 @@ async function openCase(caseId) {
             return card;
         }
 
-        // Добавляем 35 случайных предметов перед выигрышем
         for (let i = 0; i < 35; i++) {
             const randomItem =
                 items[Math.floor(Math.random() * items.length)];
@@ -567,11 +573,9 @@ async function openCase(caseId) {
             track.appendChild(createCard(randomItem));
         }
 
-        // Добавляем выигрышный предмет
         const winnerCard = createCard(winningItem, true);
         track.appendChild(winnerCard);
 
-        // Добавляем 8 карточек после выигрыша
         for (let i = 0; i < 8; i++) {
             const randomItem =
                 items[Math.floor(Math.random() * items.length)];
@@ -579,7 +583,6 @@ async function openCase(caseId) {
             track.appendChild(createCard(randomItem));
         }
 
-        // Вычисляем положение выигрышной карточки
         const rouletteWidth = roulette.clientWidth;
 
         const targetPosition =
@@ -590,10 +593,8 @@ async function openCase(caseId) {
         track.style.transition = "none";
         track.style.transform = "translateX(0)";
 
-        // Подготавливаем ленту к анимации
         await new Promise(resolve => requestAnimationFrame(resolve));
 
-        // Запускаем плавную прокрутку с замедлением
         await new Promise(resolve => {
             track.style.transition =
                 "transform 7s cubic-bezier(0.12, 0.75, 0.18, 1)";
@@ -604,13 +605,10 @@ async function openCase(caseId) {
             setTimeout(resolve, 7200);
         });
 
-        // Подсвечиваем выигрыш
         roulette.style.borderColor = "#e5a52b";
         roulette.style.boxShadow = "0 0 25px #e5a52b";
 
-        alert(
-            `Поздравляем! Выпал предмет: ${winningItem.item_name}`
-        );
+        alert(`Поздравляем! Выпал предмет: ${winningItem.item_name}`);
 
         await loadProfile();
         await loadInventory();
@@ -658,7 +656,6 @@ async function claimDailyBonus() {
     }
 }
 
-
 // Загрузка инвентаря
 
 async function loadInventory() {
@@ -677,30 +674,26 @@ async function loadInventory() {
         const card = document.createElement("div");
         card.className = "inventory-card";
 
-        // Изображение предмета
         const image = document.createElement("img");
         image.className = "inventory-item-image";
         image.src = item.image_url || "";
         image.alt = item.item_name;
+
         image.onerror = () => {
             image.style.display = "none";
         };
 
-        // Название
         const title = document.createElement("h3");
         title.textContent = item.item_name;
 
-        // Качество
         const quality = document.createElement("p");
         quality.textContent =
             `Качество: ${item.quality || "Не указано"}`;
 
-        // Рыночная стоимость
         const price = document.createElement("p");
         price.textContent =
             `Рыночная стоимость: ${item.market_price_coins ?? "Нет данных"} монет`;
 
-        // Кнопка продажи
         const button = document.createElement("button");
 
         if (item.price_available && item.sell_price_coins > 0) {
@@ -721,7 +714,6 @@ async function loadInventory() {
 }
 
 // Продажа предмета
-
 
 async function sellItem(itemId) {
     if (!confirm("Ты действительно хочешь продать предмет?")) {
@@ -751,8 +743,7 @@ async function sellItem(itemId) {
 async function loadHistory() {
     const transactions = await apiRequest("/api/transactions");
 
-    const container =
-        document.getElementById("history-container");
+    const container = document.getElementById("history-container");
 
     container.innerHTML = "";
 
@@ -769,8 +760,7 @@ async function loadHistory() {
         description.textContent = item.description;
 
         const operation = document.createElement("p");
-        operation.textContent =
-            `Операция: ${item.operation}`;
+        operation.textContent = `Операция: ${item.operation}`;
 
         const amount = document.createElement("p");
         amount.textContent =
@@ -779,16 +769,11 @@ async function loadHistory() {
         const date = document.createElement("p");
         date.textContent = item.created_at;
 
-        row.append(
-            description,
-            operation,
-            amount,
-            date
-        );
-
+        row.append(description, operation, amount, date);
         container.appendChild(row);
     });
 }
+
 // ===============================
 // АПГРЕЙД ПРЕДМЕТОВ
 // ===============================
@@ -806,6 +791,8 @@ function setupUpgrade() {
     openButton.addEventListener("click", openUpgradePanel);
     backButton.addEventListener("click", closeUpgradePanel);
     startButton.addEventListener("click", startUpgrade);
+
+    resetUpgradeWheel();
 }
 
 async function openUpgradePanel() {
@@ -819,6 +806,20 @@ function closeUpgradePanel() {
     document.getElementById("upgrade-panel").style.display = "none";
     document.getElementById("games-menu").style.display = "grid";
 }
+
+// Сброс колеса
+
+function resetUpgradeWheel() {
+    const wheel = document.getElementById("upgrade-wheel");
+
+    if (!wheel) return;
+
+    wheel.style.transition = "none";
+    wheel.style.transform = "rotate(0deg)";
+    wheel.style.setProperty("--chance", "0deg");
+}
+
+// Загрузка предметов для апгрейда
 
 async function loadUpgradeItems() {
     try {
@@ -835,9 +836,12 @@ async function loadUpgradeItems() {
         updateUpgradePreview();
 
     } catch (error) {
-        document.getElementById("upgrade-message").textContent = error.message;
+        document.getElementById("upgrade-message").textContent =
+            error.message;
     }
 }
+
+// Отображение предметов игрока
 
 function renderUpgradeInventory() {
     const container = document.getElementById("upgrade-inventory");
@@ -871,8 +875,11 @@ function renderUpgradeInventory() {
         card.append(image, name, price);
 
         card.addEventListener("click", () => {
+            if (upgradeSpinning) return;
+
             selectedUpgradeItem = item;
             selectedUpgradeTarget = null;
+
             renderUpgradeInventory();
             renderUpgradeTargets();
             updateUpgradePreview();
@@ -881,6 +888,8 @@ function renderUpgradeInventory() {
         container.appendChild(card);
     });
 }
+
+// Отображение целей апгрейда
 
 function renderUpgradeTargets() {
     const container = document.getElementById("upgrade-targets");
@@ -893,7 +902,8 @@ function renderUpgradeTargets() {
 
     const availableTargets = upgradeTargets.filter(item =>
         item.id !== selectedUpgradeItem.id &&
-        Number(item.market_price_coins) >= Number(selectedUpgradeItem.market_price_coins)
+        Number(item.market_price_coins) >=
+        Number(selectedUpgradeItem.market_price_coins)
     );
 
     if (availableTargets.length === 0) {
@@ -924,7 +934,10 @@ function renderUpgradeTargets() {
         card.append(image, name, price);
 
         card.addEventListener("click", () => {
+            if (upgradeSpinning) return;
+
             selectedUpgradeTarget = item;
+
             renderUpgradeTargets();
             updateUpgradePreview();
         });
@@ -933,46 +946,147 @@ function renderUpgradeTargets() {
     });
 }
 
+// Расчёт и отображение шанса
+
+function calculateUpgradeChance() {
+    if (!selectedUpgradeItem || !selectedUpgradeTarget) {
+        return 0;
+    }
+
+    const sourcePrice = Number(
+        selectedUpgradeItem.market_price_coins
+    );
+
+    const targetPrice = Number(
+        selectedUpgradeTarget.market_price_coins
+    );
+
+    if (
+        !Number.isFinite(sourcePrice) ||
+        !Number.isFinite(targetPrice) ||
+        sourcePrice <= 0 ||
+        targetPrice <= 0
+    ) {
+        return 0;
+    }
+
+    return Math.min(90, sourcePrice / targetPrice * 90);
+}
+
 function updateUpgradePreview() {
     const chanceElement = document.getElementById("upgrade-chance");
     const description = document.getElementById("upgrade-description");
     const startButton = document.getElementById("upgrade-start-button");
+    const wheel = document.getElementById("upgrade-wheel");
 
     if (!selectedUpgradeItem || !selectedUpgradeTarget) {
         chanceElement.textContent = "0%";
-        description.textContent = "Выбери два предмета для расчёта шанса.";
+        description.textContent =
+            "Выбери два предмета для расчёта шанса.";
+
         startButton.disabled = true;
+
+        wheel.style.setProperty("--chance", "0deg");
+        resetUpgradeWheel();
+
         return;
     }
 
-    const sourcePrice = Number(selectedUpgradeItem.market_price_coins);
-    const targetPrice = Number(selectedUpgradeTarget.market_price_coins);
-
-    const chance = Math.min(90, sourcePrice / targetPrice * 90);
+    const chance = calculateUpgradeChance();
 
     chanceElement.textContent = `${chance.toFixed(1)}%`;
-    description.textContent =
-        `При неудаче твой предмет будет потерян.`;
 
-    startButton.disabled = false;
+    description.textContent =
+        "При неудаче исходный предмет будет потерян.";
+
+    wheel.style.setProperty(
+        "--chance",
+        `${chance * 3.6}deg`
+    );
+
+    startButton.disabled = upgradeSpinning;
 }
 
+// Анимация круговой рулетки
+
+function spinUpgradeWheel(success, chance) {
+    const wheel = document.getElementById("upgrade-wheel");
+
+    // Размер зелёного сектора в градусах
+    const winAngle = chance * 3.6;
+
+    // Определяем центр нужного сектора
+    let targetAngle;
+
+    if (success) {
+        // Центр зелёного сектора
+        targetAngle = winAngle / 2;
+    } else {
+        // Центр красного сектора
+        targetAngle = winAngle + (360 - winAngle) / 2;
+    }
+
+    // Несколько полных оборотов и остановка
+    const fullRotations = 6;
+    const finalRotation =
+        fullRotations * 360 + (360 - targetAngle);
+
+    wheel.style.transition = "none";
+    wheel.style.transform = "rotate(0deg)";
+
+    // Даём браузеру применить начальное положение
+    return new Promise(resolve => {
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                wheel.style.transition =
+                    "transform 6s cubic-bezier(0.12, 0.75, 0.12, 1)";
+
+                wheel.style.transform =
+                    `rotate(${finalRotation}deg)`;
+
+                wheel.addEventListener(
+                    "transitionend",
+                    () => resolve(),
+                    { once: true }
+                );
+
+                // Запасной вариант, если событие не сработало
+                setTimeout(resolve, 6500);
+            });
+        });
+    });
+}
+
+// Запуск апгрейда
+
 async function startUpgrade() {
-    if (!selectedUpgradeItem || !selectedUpgradeTarget) {
+    if (
+        !selectedUpgradeItem ||
+        !selectedUpgradeTarget ||
+        upgradeSpinning
+    ) {
         return;
     }
 
-    if (!confirm("При неудаче исходный предмет будет потерян. Продолжить?")) {
+    if (!confirm(
+        "При неудаче исходный предмет будет потерян. Продолжить?"
+    )) {
         return;
     }
 
     const button = document.getElementById("upgrade-start-button");
     const message = document.getElementById("upgrade-message");
 
+    const chance = calculateUpgradeChance();
+
+    upgradeSpinning = true;
     button.disabled = true;
-    message.textContent = "Выполняется апгрейд...";
+    message.className = "";
+    message.textContent = "Сервер определяет результат...";
 
     try {
+        // Сначала отправляем запрос серверу.
+        // Именно сервер определяет победу или проигрыш.
         const data = await apiRequest("/api/upgrade", {
             method: "POST",
             headers: {
@@ -984,18 +1098,50 @@ async function startUpgrade() {
             })
         });
 
-        message.textContent = data.success
-            ? `Успех! Получен предмет: ${data.target_item.item_name}`
-            : "Неудача! Исходный предмет потерян.";
+        if (typeof data.success !== "boolean") {
+            throw new Error("Сервер вернул некорректный результат апгрейда.");
+        }
+
+        message.textContent = "Рулетка вращается...";
+
+        // Колесо только показывает результат, полученный от сервера.
+        await spinUpgradeWheel(data.success, chance);
+
+        if (data.success) {
+            const itemName =
+                data.target_item?.item_name || selectedUpgradeTarget.item_name;
+
+            message.className = "success";
+            message.textContent =
+                `🎉 Успех! Ты получил предмет: ${itemName}`;
+        } else {
+            message.className = "failure";
+            message.textContent =
+                "😔 Неудача! Исходный предмет потерян.";
+        }
 
         await loadProfile();
         await loadInventory();
         await loadHistory();
+
+        // Обновляем список предметов, но сохраняем сообщение результата
+        const resultMessage = message.textContent;
+        const resultClass = message.className;
+
         await loadUpgradeItems();
 
+        message.textContent = resultMessage;
+        message.className = resultClass;
+
     } catch (error) {
+        message.className = "failure";
         message.textContent = error.message;
+
     } finally {
-        button.disabled = false;
+        upgradeSpinning = false;
+
+        // После завершения нужно заново выбрать предметы
+        button.disabled =
+            !selectedUpgradeItem || !selectedUpgradeTarget;
     }
 }
