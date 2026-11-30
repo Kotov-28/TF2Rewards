@@ -653,17 +653,17 @@ async function claimDailyBonus() {
     }
 }
 
+
 // Загрузка инвентаря
 
 async function loadInventory() {
     const items = await apiRequest("/api/inventory");
 
-    const container =
-        document.getElementById("inventory-container");
+    const container = document.getElementById("inventory-container");
 
     container.innerHTML = "";
 
-    if (items.length === 0) {
+    if (!items || items.length === 0) {
         container.textContent = "Инвентарь пока пуст.";
         return;
     }
@@ -672,17 +672,30 @@ async function loadInventory() {
         const card = document.createElement("div");
         card.className = "inventory-card";
 
+        // Изображение предмета
+        const image = document.createElement("img");
+        image.className = "inventory-item-image";
+        image.src = item.image_url || "";
+        image.alt = item.item_name;
+        image.onerror = () => {
+            image.style.display = "none";
+        };
+
+        // Название
         const title = document.createElement("h3");
         title.textContent = item.item_name;
 
+        // Качество
         const quality = document.createElement("p");
         quality.textContent =
             `Качество: ${item.quality || "Не указано"}`;
 
+        // Рыночная стоимость
         const price = document.createElement("p");
         price.textContent =
             `Рыночная стоимость: ${item.market_price_coins ?? "Нет данных"} монет`;
 
+        // Кнопка продажи
         const button = document.createElement("button");
 
         if (item.price_available && item.sell_price_coins > 0) {
@@ -697,12 +710,13 @@ async function loadInventory() {
             button.disabled = true;
         }
 
-        card.append(title, quality, price, button);
+        card.append(image, title, quality, price, button);
         container.appendChild(card);
     });
 }
 
 // Продажа предмета
+
 
 async function sellItem(itemId) {
     if (!confirm("Ты действительно хочешь продать предмет?")) {
