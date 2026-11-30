@@ -480,7 +480,8 @@ async function loadCaseItems(caseId) {
 }
 
 
-// Открытие кейса с анимацией
+
+// Открытие кейса с красивой рулеткой
 
 async function openCase(caseId) {
     const button = document.getElementById("open-selected-case");
@@ -494,34 +495,57 @@ async function openCase(caseId) {
     button.textContent = "Открываем кейс...";
 
     try {
+        // Загружаем предметы кейса
         const items = await apiRequest(
             `/api/cases/${caseId}/items`
         );
 
-        if (items.length === 0) {
+        if (!items || items.length === 0) {
             throw new Error("В кейсе нет предметов");
         }
 
-        // Сервер сам определяет игрока по Telegram
+        // Сервер определяет настоящий выигрыш
         const data = await apiRequest(
             `/api/cases/${caseId}/open`,
             { method: "POST" }
         );
 
-        function showItem(item) {
-            roulette.innerHTML = "";
+        if (!data.item) {
+            throw new Error("Сервер не вернул выигранный предмет");
+        }
 
-            if (item.image_url) {
-                const image = document.createElement("img");
+        const winningItem = data.item;
 
-                image.src = item.image_url;
-                image.alt = item.item_name;
-                image.style.width = "100px";
-                image.style.height = "100px";
-                image.style.objectFit = "contain";
+        // Создаём ленту рулетки
+        roulette.innerHTML = "";
 
-                roulette.appendChild(image);
+        const track = document.createElement("div");
+        track.className = "roulette-track";
+
+        roulette.appendChild(track);
+
+        // Создаём карточку предмета
+        function createCard(item, isWinner = false) {
+            const card = document.createElement("div");
+            card.className = "roulette-card";
+
+            if (isWinner) {
+                card.classList.add("roulette-winner");
             }
+
+            const qualityClass = (item.quality || "обычный")
+                .toLowerCase()
+                .replace(/[^a-zа-яё0-9]/gi, "-");
+
+            card.classList.add("quality-" + qualityClass);
+
+            const image = document.createElement("img");
+
+            image.src = item.image_url || "";
+            image.alt = item.item_name;
+            image.onerror = () => {
+                image.style.display = "none";
+            };
 
             const name = document.createElement("h4");
             name.textContent = item.item_name;
@@ -529,39 +553,55 @@ async function openCase(caseId) {
             const quality = document.createElement("p");
             quality.textContent = item.quality || "Обычный";
 
-            roulette.append(name, quality);
+            card.append(image, name, quality);
+
+            return card;
         }
 
-        let counter = 0;
-        const totalSteps = 25;
+        // Добавляем обычные предметы для прокрутки
+        for (let i = 0; i < 35; i++) {
+            const randomItem =
+                items[Math.floor(Math.random() * items.length)];
 
+            track.appendChild(createCard(randomItem));
+        }
+
+        // Добавляем выигрышный предмет в конец ленты
+        const winnerCard = createCard(winningItem, true);
+        track.appendChild(winnerCard);
+
+        // Начинаем прокрутку
+        const cardWidth = 160;
+        const rouletteWidth = roulette.clientWidth;
+
+        const targetPosition =
+            track.scrollWidth - rouletteWidth / 2 - cardWidth / 2;
+
+        track.style.transition = "none";
+        track.style.transform = "translateX(0)";
+
+        // Даём браузеру подготовить ленту
+        await new Promise(resolve => requestAnimationFrame(resolve));
+
+        // Плавная прокрутка с замедлением
         await new Promise(resolve => {
-            function spin() {
-                const randomItem =
-                    items[Math.floor(Math.random() * items.length)];
+            track.style.transition =
+                "transform 7s cubic-bezier(0.12, 0.75, 0.18, 1)";
 
-                showItem(randomItem);
+            track.style.transform =
+                `translateX(-${targetPosition}px)`;
 
-                counter++;
-
-                if (counter < totalSteps) {
-                    const delay = 50 + counter * 12;
-                    setTimeout(spin, delay);
-                } else {
-                    showItem(data.item);
-
-                    roulette.style.borderColor = "#e5a52b";
-                    roulette.style.boxShadow = "0 0 20px #e5a52b";
-
-                    resolve();
-                }
-            }
-
-            spin();
+            setTimeout(resolve, 7200);
         });
 
+        // Подсвечиваем выигрыш
+        winnerCard.classList.add("roulette-winner");
+
+        roulette.style.borderColor = "#e5a52b";
+        roulette.style.boxShadow = "0 0 25px #e5a52b";
+
         alert(
-            `Поздравляем! Выпал предмет: ${data.item.item_name}`
+            `Поздравляем! Выпал предмет: ${winningItem.item_name}`
         );
 
         await loadProfile();
@@ -581,6 +621,7 @@ async function openCase(caseId) {
         }
     }
 }
+
 
 
 // Ежедневный бонус
