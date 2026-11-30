@@ -23,7 +23,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     await login();
     setupAdminPanel();
-    setupUpgrade();
 
     document.getElementById("daily-button").addEventListener(
         "click",
