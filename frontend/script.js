@@ -23,6 +23,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     await login();
     setupAdminPanel();
+    setupUpgrade();
 
     document.getElementById("daily-button").addEventListener(
         "click",
@@ -787,4 +788,214 @@ async function loadHistory() {
 
         container.appendChild(row);
     });
+}
+// ===============================
+// АПГРЕЙД ПРЕДМЕТОВ
+// ===============================
+
+function setupUpgrade() {
+    const openButton = document.getElementById("upgrade-open-button");
+    const backButton = document.getElementById("upgrade-back-button");
+    const startButton = document.getElementById("upgrade-start-button");
+
+    if (!openButton || !backButton || !startButton) {
+        console.error("Не найдены элементы апгрейда");
+        return;
+    }
+
+    openButton.addEventListener("click", openUpgradePanel);
+    backButton.addEventListener("click", closeUpgradePanel);
+    startButton.addEventListener("click", startUpgrade);
+}
+
+async function openUpgradePanel() {
+    document.getElementById("games-menu").style.display = "none";
+    document.getElementById("upgrade-panel").style.display = "block";
+
+    await loadUpgradeItems();
+}
+
+function closeUpgradePanel() {
+    document.getElementById("upgrade-panel").style.display = "none";
+    document.getElementById("games-menu").style.display = "grid";
+}
+
+async function loadUpgradeItems() {
+    try {
+        const data = await apiRequest("/api/upgrade/items");
+
+        upgradeInventory = data.inventory || [];
+        upgradeTargets = data.targets || [];
+
+        selectedUpgradeItem = null;
+        selectedUpgradeTarget = null;
+
+        renderUpgradeInventory();
+        renderUpgradeTargets();
+        updateUpgradePreview();
+
+    } catch (error) {
+        document.getElementById("upgrade-message").textContent = error.message;
+    }
+}
+
+function renderUpgradeInventory() {
+    const container = document.getElementById("upgrade-inventory");
+    container.innerHTML = "";
+
+    if (upgradeInventory.length === 0) {
+        container.textContent = "У тебя пока нет предметов.";
+        return;
+    }
+
+    upgradeInventory.forEach(item => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "upgrade-item-card";
+
+        if (selectedUpgradeItem?.id === item.id) {
+            card.classList.add("selected");
+        }
+
+        const image = document.createElement("img");
+        image.src = item.image_url || "";
+        image.alt = item.item_name;
+        image.onerror = () => image.style.display = "none";
+
+        const name = document.createElement("strong");
+        name.textContent = item.item_name;
+
+        const price = document.createElement("p");
+        price.textContent = `${item.market_price_coins} монет`;
+
+        card.append(image, name, price);
+
+        card.addEventListener("click", () => {
+            selectedUpgradeItem = item;
+            selectedUpgradeTarget = null;
+            renderUpgradeInventory();
+            renderUpgradeTargets();
+            updateUpgradePreview();
+        });
+
+        container.appendChild(card);
+    });
+}
+
+function renderUpgradeTargets() {
+    const container = document.getElementById("upgrade-targets");
+    container.innerHTML = "";
+
+    if (!selectedUpgradeItem) {
+        container.textContent = "Сначала выбери свой предмет.";
+        return;
+    }
+
+    const availableTargets = upgradeTargets.filter(item =>
+        item.id !== selectedUpgradeItem.id &&
+        Number(item.market_price_coins) >= Number(selectedUpgradeItem.market_price_coins)
+    );
+
+    if (availableTargets.length === 0) {
+        container.textContent = "Нет подходящих предметов для апгрейда.";
+        return;
+    }
+
+    availableTargets.forEach(item => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "upgrade-item-card";
+
+        if (selectedUpgradeTarget?.id === item.id) {
+            card.classList.add("selected");
+        }
+
+        const image = document.createElement("img");
+        image.src = item.image_url || "";
+        image.alt = item.item_name;
+        image.onerror = () => image.style.display = "none";
+
+        const name = document.createElement("strong");
+        name.textContent = item.item_name;
+
+        const price = document.createElement("p");
+        price.textContent = `${item.market_price_coins} монет`;
+
+        card.append(image, name, price);
+
+        card.addEventListener("click", () => {
+            selectedUpgradeTarget = item;
+            renderUpgradeTargets();
+            updateUpgradePreview();
+        });
+
+        container.appendChild(card);
+    });
+}
+
+function updateUpgradePreview() {
+    const chanceElement = document.getElementById("upgrade-chance");
+    const description = document.getElementById("upgrade-description");
+    const startButton = document.getElementById("upgrade-start-button");
+
+    if (!selectedUpgradeItem || !selectedUpgradeTarget) {
+        chanceElement.textContent = "0%";
+        description.textContent = "Выбери два предмета для расчёта шанса.";
+        startButton.disabled = true;
+        return;
+    }
+
+    const sourcePrice = Number(selectedUpgradeItem.market_price_coins);
+    const targetPrice = Number(selectedUpgradeTarget.market_price_coins);
+
+    const chance = Math.min(90, sourcePrice / targetPrice * 90);
+
+    chanceElement.textContent = `${chance.toFixed(1)}%`;
+    description.textContent =
+        `При неудаче твой предмет будет потерян.`;
+
+    startButton.disabled = false;
+}
+
+async function startUpgrade() {
+    if (!selectedUpgradeItem || !selectedUpgradeTarget) {
+        return;
+    }
+
+    if (!confirm("При неудаче исходный предмет будет потерян. Продолжить?")) {
+        return;
+    }
+
+    const button = document.getElementById("upgrade-start-button");
+    const message = document.getElementById("upgrade-message");
+
+    button.disabled = true;
+    message.textContent = "Выполняется апгрейд...";
+
+    try {
+        const data = await apiRequest("/api/upgrade", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                inventory_id: selectedUpgradeItem.id,
+                target_item_id: selectedUpgradeTarget.id
+            })
+        });
+
+        message.textContent = data.success
+            ? `Успех! Получен предмет: ${data.target_item.item_name}`
+            : "Неудача! Исходный предмет потерян.";
+
+        await loadProfile();
+        await loadInventory();
+        await loadHistory();
+        await loadUpgradeItems();
+
+    } catch (error) {
+        message.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
 }
