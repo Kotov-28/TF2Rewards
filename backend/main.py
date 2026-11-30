@@ -1153,6 +1153,215 @@ def get_transactions(user: dict = Depends(get_current_user)):
         conn.close()
 
 
+# Апгрейд предметов
+
+@app.get("/api/upgrade/items")
+def get_upgrade_items(user: dict = Depends(get_current_user)):
+    conn = get_db()
+
+    try:
+        # Предметы игрока, которые можно использовать для апгрейда
+        inventory = conn.execute("""
+            SELECT
+                inventory.id AS inventory_id,
+                inventory.item_id,
+                inventory.item_name,
+                inventory.quality,
+                case_items.market_price_coins,
+                case_items.image_url,
+                case_items.price_updated_at
+            FROM inventory
+            LEFT JOIN case_items
+                ON case_items.id = inventory.item_id
+            WHERE inventory.user_id = ?
+            ORDER BY inventory.id DESC
+        """, (user["id"],)).fetchall()
+
+        # Предметы, которые можно получить
+        targets = conn.execute("""
+            SELECT
+                id,
+                item_name,
+                quality,
+                image_url,
+                market_price_coins,
+                price_updated_at
+            FROM case_items
+            WHERE market_price_coins > 0
+            AND price_updated_at IS NOT NULL
+            ORDER BY market_price_coins ASC
+        """).fetchall()
+
+        return {
+            "success": True,
+            "inventory": [dict(item) for item in inventory],
+            "targets": [dict(item) for item in targets]
+        }
+
+    finally:
+        conn.close()
+
+
+@app.post("/api/upgrade")
+def upgrade_item(
+    data: dict,
+    user: dict = Depends(get_current_user)
+):
+    inventory_id = data.get("inventory_id")
+    target_item_id = data.get("target_item_id")
+
+    if (
+        not isinstance(inventory_id, int)
+        or isinstance(inventory_id, bool)
+        or inventory_id <= 0
+    ):
+        raise HTTPException(400, "Неверный предмет из инвентаря")
+
+    if (
+        not isinstance(target_item_id, int)
+        or isinstance(target_item_id, bool)
+        or target_item_id <= 0
+    ):
+        raise HTTPException(400, "Неверный целевой предмет")
+
+    user_id = user["id"]
+    conn = get_db()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        # Проверяем исходный предмет и его владельца
+        source = conn.execute("""
+            SELECT
+                inventory.*,
+                case_items.market_price_coins,
+                case_items.price_updated_at
+            FROM inventory
+            LEFT JOIN case_items
+                ON case_items.id = inventory.item_id
+            WHERE inventory.id = ?
+            AND inventory.user_id = ?
+        """, (inventory_id, user_id)).fetchone()
+
+        if source is None:
+            raise HTTPException(404, "Предмет в инвентаре не найден")
+
+        if (
+            source["market_price_coins"] is None
+            or source["price_updated_at"] is None
+            or source["market_price_coins"] <= 0
+        ):
+            raise HTTPException(
+                400,
+                "У исходного предмета нет актуальной рыночной цены"
+            )
+
+        # Проверяем предмет, который игрок хочет получить
+        target = conn.execute("""
+            SELECT *
+            FROM case_items
+            WHERE id = ?
+        """, (target_item_id,)).fetchone()
+
+        if target is None:
+            raise HTTPException(404, "Целевой предмет не найден")
+
+        if (
+            target["market_price_coins"] is None
+            or target["price_updated_at"] is None
+            or target["market_price_coins"] <= 0
+        ):
+            raise HTTPException(
+                400,
+                "У целевого предмета нет актуальной рыночной цены"
+            )
+
+        source_price = int(source["market_price_coins"])
+        target_price = int(target["market_price_coins"])
+
+        if target_price < source_price:
+            raise HTTPException(
+                400,
+                "Выбери предмет такой же или большей стоимости"
+            )
+
+        # Формула: стоимость исходного / стоимость целевого * 90%
+        chance = min(
+            90.0,
+            (source_price / target_price) * 90.0
+        )
+
+        success = random.random() * 100 < chance
+
+        # Исходный предмет сгорает в любом случае
+        conn.execute("""
+            DELETE FROM inventory
+            WHERE id = ? AND user_id = ?
+        """, (inventory_id, user_id))
+
+        if success:
+            # При успехе добавляем целевой предмет
+            conn.execute("""
+                INSERT INTO inventory (
+                    user_id,
+                    item_id,
+                    item_name,
+                    item_type,
+                    item_category,
+                    quality,
+                    price
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (
+                user_id,
+                target["id"],
+                target["item_name"],
+                target["item_type"],
+                target["item_category"],
+                target["quality"],
+                target_price
+            ))
+
+            operation = "upgrade_win"
+            description = (
+                f"Апгрейд: {source['item_name']} → "
+                f"{target['item_name']}. Шанс: {chance:.2f}%"
+            )
+
+        else:
+            operation = "upgrade_fail"
+            description = (
+                f"Неудачный апгрейд: {source['item_name']} → "
+                f"{target['item_name']}. Шанс: {chance:.2f}%"
+            )
+
+        add_transaction(
+            conn,
+            user_id,
+            operation,
+            0,
+            description
+        )
+
+        conn.commit()
+
+        return {
+            "success": True,
+            "won": success,
+            "chance": round(chance, 2),
+            "source_item": source["item_name"],
+            "target_item": target["item_name"],
+            "item": dict(target) if success else None
+        }
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+
 # Админ-панель: блокировка и разблокировка игроков
 
 @app.post("/api/admin/ban")
