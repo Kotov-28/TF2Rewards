@@ -18,7 +18,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     telegramApp.expand();
 
     await login();
-        setupAdminPanel();
+    setupAdminPanel();
 
     document.getElementById("daily-button").addEventListener(
         "click",
@@ -69,7 +69,6 @@ function setupAdminPanel() {
         () => manageAdminBan(false);
 }
 
-
 // Поиск игроков
 
 async function searchAdminPlayers() {
@@ -114,7 +113,6 @@ async function searchAdminPlayers() {
     }
 }
 
-
 // Выбор игрока
 
 function selectAdminPlayer(player) {
@@ -136,7 +134,6 @@ function selectAdminPlayer(player) {
 
     document.getElementById("admin-message").textContent = "";
 }
-
 
 // Управление монетами
 
@@ -189,7 +186,6 @@ async function manageAdminCoins(action) {
     }
 }
 
-
 // Блокировка и разблокировка
 
 async function manageAdminBan(banned) {
@@ -235,8 +231,6 @@ async function manageAdminBan(banned) {
     }
 }
 
-
-
 // Общая функция запросов к серверу
 
 async function apiRequest(url, options = {}) {
@@ -259,7 +253,6 @@ async function apiRequest(url, options = {}) {
     return data;
 }
 
-
 // Сообщение об ошибке
 
 function showError(message) {
@@ -272,7 +265,6 @@ function showError(message) {
     console.error(message);
 }
 
-
 // Вход через Telegram
 
 async function login() {
@@ -284,12 +276,13 @@ async function login() {
         }
 
         const user = await apiRequest("/api/me");
-        // Показываем админ-панель только администратору
-const adminPanel = document.getElementById("admin-panel");
 
-if (adminPanel) {
-    adminPanel.style.display = user.is_admin ? "block" : "none";
-}
+        // Показываем админ-панель только администратору
+        const adminPanel = document.getElementById("admin-panel");
+
+        if (adminPanel) {
+            adminPanel.style.display = user.is_admin ? "block" : "none";
+        }
 
         userId = user.id;
 
@@ -306,7 +299,6 @@ if (adminPanel) {
         showError(error.message);
     }
 }
-
 
 // Загрузка профиля
 
@@ -328,7 +320,6 @@ async function loadProfile() {
     document.getElementById("inventory-count").textContent =
         user.inventory_count;
 }
-
 
 // Загрузка кейсов
 
@@ -401,7 +392,6 @@ async function loadCases() {
     });
 }
 
-
 // Открытие страницы кейса
 
 async function openCasePage(item) {
@@ -423,7 +413,6 @@ async function openCasePage(item) {
 
     await loadCaseItems(item.id);
 }
-
 
 // Загрузка предметов кейса
 
@@ -479,9 +468,7 @@ async function loadCaseItems(caseId) {
     }
 }
 
-
-
-// Открытие кейса с красивой рулеткой
+// Открытие кейса с горизонтальной рулеткой
 
 async function openCase(caseId) {
     const button = document.getElementById("open-selected-case");
@@ -493,6 +480,9 @@ async function openCase(caseId) {
 
     button.disabled = true;
     button.textContent = "Открываем кейс...";
+
+    roulette.style.borderColor = "";
+    roulette.style.boxShadow = "";
 
     try {
         // Загружаем предметы кейса
@@ -524,7 +514,7 @@ async function openCase(caseId) {
 
         roulette.appendChild(track);
 
-        // Создаём карточку предмета
+        // Создание карточки предмета
         function createCard(item, isWinner = false) {
             const card = document.createElement("div");
             card.className = "roulette-card";
@@ -541,8 +531,14 @@ async function openCase(caseId) {
 
             const image = document.createElement("img");
 
-            image.src = item.image_url || "";
+            if (item.image_url) {
+                image.src = item.image_url;
+            } else {
+                image.style.display = "none";
+            }
+
             image.alt = item.item_name;
+
             image.onerror = () => {
                 image.style.display = "none";
             };
@@ -558,7 +554,7 @@ async function openCase(caseId) {
             return card;
         }
 
-        // Добавляем обычные предметы для прокрутки
+        // Добавляем 35 случайных предметов перед выигрышем
         for (let i = 0; i < 35; i++) {
             const randomItem =
                 items[Math.floor(Math.random() * items.length)];
@@ -566,24 +562,33 @@ async function openCase(caseId) {
             track.appendChild(createCard(randomItem));
         }
 
-        // Добавляем выигрышный предмет в конец ленты
+        // Добавляем выигрышный предмет
         const winnerCard = createCard(winningItem, true);
         track.appendChild(winnerCard);
 
-        // Начинаем прокрутку
-        const cardWidth = 160;
+        // Добавляем 8 карточек после выигрыша
+        for (let i = 0; i < 8; i++) {
+            const randomItem =
+                items[Math.floor(Math.random() * items.length)];
+
+            track.appendChild(createCard(randomItem));
+        }
+
+        // Вычисляем положение выигрышной карточки
         const rouletteWidth = roulette.clientWidth;
 
         const targetPosition =
-            track.scrollWidth - rouletteWidth / 2 - cardWidth / 2;
+            winnerCard.offsetLeft +
+            winnerCard.offsetWidth / 2 -
+            rouletteWidth / 2;
 
         track.style.transition = "none";
         track.style.transform = "translateX(0)";
 
-        // Даём браузеру подготовить ленту
+        // Подготавливаем ленту к анимации
         await new Promise(resolve => requestAnimationFrame(resolve));
 
-        // Плавная прокрутка с замедлением
+        // Запускаем плавную прокрутку с замедлением
         await new Promise(resolve => {
             track.style.transition =
                 "transform 7s cubic-bezier(0.12, 0.75, 0.18, 1)";
@@ -595,8 +600,6 @@ async function openCase(caseId) {
         });
 
         // Подсвечиваем выигрыш
-        winnerCard.classList.add("roulette-winner");
-
         roulette.style.borderColor = "#e5a52b";
         roulette.style.boxShadow = "0 0 25px #e5a52b";
 
@@ -621,8 +624,6 @@ async function openCase(caseId) {
         }
     }
 }
-
-
 
 // Ежедневный бонус
 
@@ -651,7 +652,6 @@ async function claimDailyBonus() {
         button.disabled = false;
     }
 }
-
 
 // Загрузка инвентаря
 
@@ -702,7 +702,6 @@ async function loadInventory() {
     });
 }
 
-
 // Продажа предмета
 
 async function sellItem(itemId) {
@@ -727,7 +726,6 @@ async function sellItem(itemId) {
         alert(error.message || "Ошибка продажи предмета");
     }
 }
-
 
 // История операций
 
