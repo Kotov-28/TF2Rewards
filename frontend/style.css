@@ -429,18 +429,103 @@ button:active {
     margin-bottom: 20px;
 }
 
+/* Окно рулетки */
+
 #case-roulette {
-    min-height: 130px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    position: relative;
+    display: block;
+    min-height: 230px;
+    overflow: hidden;
     margin-bottom: 20px;
-    padding: 20px;
+    padding: 20px 0;
     background: #11151e;
     border: 2px solid #3b4252;
     border-radius: 12px;
     color: #aeb8cc;
 }
+
+/* Центральный указатель */
+
+#case-roulette::before {
+    content: "";
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 100%;
+    background: #ffd45c;
+    box-shadow: 0 0 12px #ffd45c;
+    pointer-events: none;
+}
+
+/* Лента предметов */
+
+.roulette-track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
+    height: 185px;
+    padding: 0 12px;
+    will-change: transform;
+}
+
+/* Карточка рулетки */
+
+.roulette-card {
+    flex: 0 0 148px;
+    height: 175px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: #303640;
+    border: 2px solid #555b68;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+/* Изображение предмета */
+
+.roulette-card img {
+    width: 100%;
+    height: 95px;
+    object-fit: contain;
+    margin-bottom: 8px;
+}
+
+/* Название предмета */
+
+.roulette-card h4 {
+    width: 100%;
+    color: white;
+    font-size: 13px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+/* Качество предмета */
+
+.roulette-card p {
+    margin-top: 6px;
+    color: #b8c0d0;
+    font-size: 12px;
+}
+
+/* Выигрышный предмет */
+
+.roulette-winner {
+    border-color: #ffd45c !important;
+    box-shadow: 0 0 18px #ffd45c !important;
+    background: #45402c;
+}
+
+/* Кнопка открытия */
 
 #open-selected-case {
     padding: 13px 28px;
@@ -456,6 +541,11 @@ button:active {
 #open-selected-case:hover {
     background: #ffb94f;
     transform: translateY(-2px);
+}
+
+#open-selected-case:disabled {
+    opacity: 0.6;
+    cursor: wait;
 }
 
 /* Содержимое кейса */
@@ -550,6 +640,23 @@ button:active {
 
     .case-opening {
         padding: 15px;
+    }
+
+    #case-roulette {
+        min-height: 205px;
+    }
+
+    .roulette-track {
+        height: 165px;
+    }
+
+    .roulette-card {
+        flex-basis: 135px;
+        height: 155px;
+    }
+
+    .roulette-card img {
+        height: 80px;
     }
 }
 
@@ -657,118 +764,5 @@ button:active {
     #admin-player-details button {
         width: 100%;
         margin: 5px 0;
-    }
-}
-
-/* Новая рулетка открытия кейсов */
-
-#case-roulette {
-    position: relative;
-    display: block;
-    min-height: 230px;
-    overflow: hidden;
-    padding: 20px 0;
-    background: #11151e;
-    border: 2px solid #3b4252;
-    border-radius: 12px;
-}
-
-/* Центральный указатель */
-
-#case-roulette::before {
-    content: "";
-    position: absolute;
-    z-index: 5;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 4px;
-    height: 100%;
-    background: #ffd45c;
-    box-shadow: 0 0 12px #ffd45c;
-}
-
-/* Лента предметов */
-
-.roulette-track {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: max-content;
-    height: 185px;
-    padding: 0 12px;
-    will-change: transform;
-}
-
-/* Карточка рулетки */
-
-.roulette-card {
-    flex: 0 0 148px;
-    height: 175px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    background: #303640;
-    border: 2px solid #555b68;
-    border-radius: 10px;
-    overflow: hidden;
-}
-
-/* Изображение предмета */
-
-.roulette-card img {
-    width: 100%;
-    height: 95px;
-    object-fit: contain;
-    margin-bottom: 8px;
-}
-
-/* Название предмета */
-
-.roulette-card h4 {
-    width: 100%;
-    color: white;
-    font-size: 13px;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
-}
-
-/* Качество предмета */
-
-.roulette-card p {
-    margin-top: 6px;
-    color: #b8c0d0;
-    font-size: 12px;
-}
-
-/* Выигрышный предмет */
-
-.roulette-winner {
-    border-color: #ffd45c !important;
-    box-shadow: 0 0 18px #ffd45c !important;
-    background: #45402c;
-}
-
-/* Мобильная версия */
-
-@media (max-width: 600px) {
-    #case-roulette {
-        min-height: 205px;
-    }
-
-    .roulette-track {
-        height: 165px;
-    }
-
-    .roulette-card {
-        flex-basis: 135px;
-        height: 155px;
-    }
-
-    .roulette-card img {
-        height: 80px;
     }
 }
